@@ -230,7 +230,7 @@ vp pack                # Library
 
 Set `BROWSER=chrome`, `edge`, `firefox`, or `safari` to select a browser. Safari requires **Develop → Allow Remote Automation**.
 
-For releases, version the relevant [changelog](CHANGELOG.md) entries, then run `pnpm release`. CI gates deployment and publishing on all checks.
+For releases, update the package version and [changelog](CHANGELOG.md) together. Tag the release commit after it lands on `main` and CI passes. See the [release instructions](docs/agents/releasing.md) for package verification and publishing.
 
 [Testing](docs/agents/testing.md) · [Releasing](docs/agents/releasing.md) · [Maintenance notes](docs/agents/)
 

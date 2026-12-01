@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.2.0 - 2026-12-01
+
+### Added
+
+- The Vue entry exports `SecretInputProps` for typed wrappers and render functions. The component types include native input attributes and accept `minLength`, `maxLength`, and `readOnly` alongside their lowercase forms.
+
+### Fixed
+
+- Canceling IME composition restores the selected text and selection direction, even if the length limit changed during composition. If an IME continues after a canceled start, its commit uses the original replacement range.
+- Rejected edits preserve backward selections. Undo and redo respect the platform modifier and work on non-Latin keyboard layouts.
+- Replacing the value through the controller resets the baseline for the next native `change` event. Blurring after a programmatic replacement no longer reports it as a user edit.
+- Vue hydration in same-origin iframes attaches the controller and applies the parent's value and reveal state before mount hooks run.
+- Vue keeps its IME style when the parent updates inline styles. Empty or invalid string length attributes leave the corresponding limit unset, and `update:modelValue` listeners receive a string for each accepted edit.
+- The React entry declares `"use client"` so React Server Components can import the input as a client component.
+
 ## 0.1.0 - 2026-09-07
 
 ### Added
