@@ -1,3 +1,5 @@
+"use client";
+
 import { createElement, useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { ComponentPropsWithoutRef, InputEvent, Ref } from "react";
 

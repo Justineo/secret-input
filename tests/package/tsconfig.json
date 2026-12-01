@@ -9,5 +9,6 @@
     "skipLibCheck": false,
     "noEmit": true
   },
+  "vueCompilerOptions": { "strictTemplates": true },
   "include": ["consumer.ts", "consumer.vue"]
 }

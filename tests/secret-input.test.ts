@@ -302,6 +302,91 @@ describe("createSecretInput", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it.each(["end", "draft", "commit"])(
+    "uses the original selection when a canceled start continues via %s",
+    (path) => {
+      const { input } = createInput("abcd");
+      const field = createSecretInput(input);
+      const edits = vi.fn();
+      input.addEventListener("input", edits);
+      input.setSelectionRange(1, 3);
+      input.dispatchEvent(new CompositionEvent("compositionstart", { cancelable: true }));
+      input.setSelectionRange(4, 4);
+      keyDown(input, "Enter");
+      if (path === "draft") beforeInput(input, "insertCompositionText", "ni");
+      if (path === "commit") beforeInput(input, "insertFromComposition", "你");
+      composition(input, "compositionend", "你");
+      expect(field.value).toBe("a你d");
+      expect(edits).toHaveBeenCalledTimes(1);
+      beforeInput(input, "historyUndo");
+      expect(field.value).toBe("abcd");
+      expect([input.selectionStart, input.selectionEnd]).toEqual([1, 3]);
+    },
+  );
+
+  it("confirms only user changes relative to the latest external replacement", () => {
+    const field = createInput("abc");
+    const { input } = field;
+    const change = vi.fn();
+    input.addEventListener("change", change);
+    input.focus();
+    beforeInput(input, "insertText", "old");
+    field.update({ value: "xyz" });
+    beforeInput(input, "insertText", "!");
+    beforeInput(input, "deleteContentBackward");
+    input.blur();
+    expect(change).not.toHaveBeenCalled();
+    input.focus();
+    beforeInput(input, "insertText", "!");
+    field.update({ value: field.value });
+    input.blur();
+    expect(change).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["deleteWordBackward", 5, 5, "ab "],
+    ["deleteWordForward", 0, 0, " cd"],
+    ["deleteByDrag", 1, 4, "ad"],
+  ] as const)("retains revealed %s semantics", (type, start, end, expected) => {
+    const field = createInput("ab cd");
+    field.update({ revealed: true });
+    field.input.setSelectionRange(start, end);
+    beforeInput(field.input, type);
+    expect(field.value).toBe(expected);
+  });
+
+  it.each(["MacIntel", "Win32"])(
+    "uses platform shortcuts with non-Latin layouts on %s",
+    (platform) => {
+      const field = createInput();
+      const { input } = field;
+      const platformSpy = vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
+      try {
+        beforeInput(input, "insertText", "edit");
+        const apple = platform === "MacIntel";
+        expect(keyDown(input, "y", { ctrlKey: true }).defaultPrevented).toBe(!apple);
+        expect(
+          keyDown(input, "y", { code: "KeyZ", metaKey: apple, ctrlKey: !apple, shiftKey: true })
+            .defaultPrevented,
+        ).toBe(false);
+        expect(
+          keyDown(input, "я", { code: "KeyZ", metaKey: apple, ctrlKey: !apple }).defaultPrevented,
+        ).toBe(true);
+        expect(field.value).toBe("");
+        const primary = { metaKey: apple, ctrlKey: !apple };
+        expect(
+          keyDown(input, "~", { ...primary, shiftKey: true, code: "KeyZ" }).defaultPrevented,
+        ).toBe(true);
+        expect(field.value).toBe("edit");
+        keyDown(input, "z", primary);
+        expect(keyDown(input, "ั", { ...primary, code: "KeyY" }).defaultPrevented).toBe(!apple);
+        expect(field.value).toBe(apple ? "" : "edit");
+      } finally {
+        platformSpy.mockRestore();
+      }
+    },
+  );
+
   it("masks each input only once", () => {
     const field = createInput("first");
     const { input } = field;
@@ -382,10 +467,10 @@ describe("createSecretInput", () => {
   it.each([
     { inputType: "deleteContentBackward", start: 2, end: 2, expected: "a cd" },
     { inputType: "deleteContentForward", start: 2, end: 2, expected: "abcd" },
-    { inputType: "deleteWordBackward", start: 5, end: 5, expected: "ab " },
-    { inputType: "deleteWordForward", start: 0, end: 0, expected: " cd" },
+    { inputType: "deleteWordBackward", start: 4, end: 4, expected: "d" },
+    { inputType: "deleteWordForward", start: 1, end: 1, expected: "a" },
     { inputType: "deleteContent", start: 1, end: 4, expected: "ad" },
-    { inputType: "deleteByDrag", start: 1, end: 4, expected: "ad" },
+    { inputType: "deleteByDrag", start: 1, end: 4, expected: "ab cd" },
     { inputType: "deleteHardLineBackward", start: 3, end: 3, expected: "cd" },
     { inputType: "deleteSoftLineBackward", start: 3, end: 3, expected: "cd" },
     { inputType: "deleteHardLineForward", start: 2, end: 2, expected: "ab" },
@@ -587,22 +672,46 @@ describe("createSecretInput", () => {
     expect(input.value).toBe("•");
   });
 
-  it("restores the selected text when composition is canceled", () => {
-    const field = createInput("ab");
-    const { input } = field;
-    const listener = vi.fn();
-    input.addEventListener("input", listener);
-    input.focus();
-    input.setSelectionRange(1, 2);
+  it.each([true, false])(
+    "restores the original range on empty compositionend (cancelable=%s)",
+    (cancelable) => {
+      const field = createInput("abcd");
+      const { input } = field;
+      const listener = vi.fn();
+      input.addEventListener("input", listener);
+      input.focus();
+      input.setSelectionRange(1, 3, "backward");
+      input.dispatchEvent(new CompositionEvent("compositionstart", { cancelable }));
+      if (!cancelable) beforeInput(input, "insertCompositionText", "draft");
+      field.update({ maxLength: 3 });
+      input.value = "browser draft";
+      input.setSelectionRange(5, 5);
+      composition(input, "compositionend");
+      expect(field.value).toBe("abcd");
+      expect(input.value).toBe("••••");
+      expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([
+        1,
+        3,
+        "backward",
+      ]);
+      expect(listener).not.toHaveBeenCalled();
+    },
+  );
 
-    composition(input, "compositionstart");
-    beforeInput(input, "insertCompositionText", "x");
-    composition(input, "compositionend");
-
-    expect(field.value).toBe("ab");
-    expect(input.value).toBe("••");
-    expect(listener).not.toHaveBeenCalled();
-  });
+  it.each(["deleteByCut", "deleteByDrag", "insertReplacementText", "insertFromPaste", "readonly"])(
+    "keeps the backward selection on rejected %s",
+    (type) => {
+      const { input } = createInput("abcd");
+      input.readOnly = type === "readonly";
+      input.setSelectionRange(1, 3, "backward");
+      beforeInput(input, input.readOnly ? "insertText" : type);
+      expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([
+        1,
+        3,
+        "backward",
+      ]);
+    },
+  );
 
   it("commits composition once when insertFromComposition precedes compositionend", () => {
     const field = createInput("ab");
@@ -1137,7 +1246,9 @@ describe("createSecretInput", () => {
     expect(field.value).toBe("");
   });
 
-  it("supports keyboard undo and redo without relying on the browser history stack", () => {
+  it("supports Control+Z, Control+Y, and Control+Shift+Z on Windows", ({ onTestFinished }) => {
+    const platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
+    onTestFinished(() => platform.mockRestore());
     const field = createInput();
     const { input } = field;
     input.focus();
@@ -1149,7 +1260,7 @@ describe("createSecretInput", () => {
     expect(keyDown(input, "y", { ctrlKey: true }).defaultPrevented).toBe(true);
     expect(field.value).toBe("a");
     expect(keyDown(input, "z", { ctrlKey: true }).defaultPrevented).toBe(true);
-    expect(keyDown(input, "z", { metaKey: true, shiftKey: true }).defaultPrevented).toBe(true);
+    expect(keyDown(input, "z", { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(true);
     expect(field.value).toBe("a");
     expect(input.value).toBe("•");
   });

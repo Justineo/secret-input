@@ -3,6 +3,7 @@ import { renderToString } from "vue/server-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SecretInput } from "../src/vue.ts";
+import TrimmedSecretInput from "./fixtures/TrimmedSecretInput.vue";
 import { createSecretInput } from "../src/index.ts";
 import type { ValidationMessages } from "../src/index.ts";
 import { beforeInput, composition, formDataFor, insertText } from "./edit.ts";
@@ -42,8 +43,14 @@ describe("Vue SecretInput", () => {
     insertText(input, "x");
     await nextTick();
     input.setSelectionRange(1, 3, "backward");
+    const rebind = vi.spyOn(input, "addEventListener");
+    const select = vi.spyOn(input, "setSelectionRange");
+    const validate = vi.spyOn(input, "setCustomValidity");
     className.value = "changed";
     await nextTick();
+    expect(rebind).not.toHaveBeenCalled();
+    expect(select).not.toHaveBeenCalled();
+    expect(validate).not.toHaveBeenCalled();
     expect(input.className).toBe("changed");
     expect(value.value).toBe("basex");
     expect(input.value).toBe("•••••");
@@ -52,6 +59,50 @@ describe("Vue SecretInput", () => {
       3,
       "backward",
     ]);
+  });
+
+  it("owns length and readonly aliases before hydration and through updates", async () => {
+    const max = ref<number | string>("");
+    const readOnly = ref(true);
+    const fixture = () => h(SecretInput, { maxLength: max.value, readOnly: readOnly.value });
+    container.innerHTML = await renderToString(createSSRApp(fixture));
+    const input = container.querySelector("input")!;
+    expect(input.hasAttribute("maxlength")).toBe(false);
+    const app = createSSRApp(fixture);
+    app.mount(container);
+    unmount = () => app.unmount();
+    await nextTick();
+    expect(input.readOnly).toBe(true);
+    readOnly.value = false;
+    await nextTick();
+    insertText(input, "ab");
+    max.value = "invalid";
+    await nextTick();
+    insertText(input, "c");
+    max.value = 4;
+    await nextTick();
+    insertText(input, "de");
+    expect(input.hasAttribute("maxlength")).toBe(false);
+    expect(createSecretInput(input).value).toBe("abcd");
+  });
+
+  it("applies Vue's trim modifier to emitted values and preserves interior spaces", async () => {
+    const app = createApp(TrimmedSecretInput);
+    const parent = app.mount(container) as InstanceType<typeof TrimmedSecretInput>;
+    unmount = () => app.unmount();
+    const input = container.querySelector("input")!;
+    const field = createSecretInput(input);
+    beforeInput(input, "insertFromPaste", "  ab  ");
+    await nextTick();
+    expect(parent.value).toBe("ab");
+    expect(field.value).toBe("ab");
+    input.setSelectionRange(1, 1);
+    beforeInput(input, "insertText", " ");
+    await nextTick();
+    expect(parent.value).toBe("a b");
+    insertText(input, " ");
+    await nextTick();
+    expect(field.value).toBe("a b");
   });
 
   it("bridges v-model and forwards native input attributes", async () => {

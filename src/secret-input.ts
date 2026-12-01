@@ -68,10 +68,6 @@ interface Edit extends Selection {
   inputType: string;
 }
 
-interface CompositionState extends Selection {
-  originalText: string;
-}
-
 interface HistoryEntry {
   readonly before: Snapshot;
   after: Snapshot;
@@ -220,7 +216,8 @@ function collapsed(position: number): Selection {
 }
 
 function createController(input: HTMLInputElement, options: SecretInputOptions): Controller {
-  let composition: CompositionState | undefined;
+  let composition: Selection | undefined;
+  let canceledCompositionRange: Selection | undefined;
   let customValidity = String(options.customValidity ?? "");
   let defaultValue = sanitize(String(options.defaultValue ?? options.value ?? ""));
   let dirtySinceCommit = false;
@@ -265,6 +262,8 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
       clearPendingInput();
       clearHistory();
       value = nextValue;
+      valueAtCommit = value;
+      dirtySinceCommit = false;
     } else if (nextRevealed !== revealed) {
       clearPendingInput();
       historyGroup = undefined;
@@ -303,6 +302,7 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
 
   function clearPendingInput(): void {
     composition = undefined;
+    canceledCompositionRange = undefined;
     pendingEdit = undefined;
     skipCompositionCommit = false;
   }
@@ -350,7 +350,16 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
     const message = customValidity || validate(value, rules);
     // A formatter can trigger an update; keep the newer validity and selection.
     if (revision !== renderRevision) return;
-    input.setCustomValidity(message);
+    // The native slot can be changed outside the controller. Barred controls
+    // hide their validationMessage until they become editable again.
+    const hasCustomError = input.validity.customError;
+    if (
+      !input.willValidate ||
+      hasCustomError !== Boolean(message) ||
+      (message && input.validationMessage !== message)
+    ) {
+      input.setCustomValidity(message);
+    }
 
     if (selection) {
       if (pendingEdit?.appliedSelection) {
@@ -365,16 +374,15 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
   }
 
   function renderSelection(selection: Selection): void {
-    if (!revealed) {
-      input.setSelectionRange(selection.start, selection.end, selection.direction);
-      return;
+    const start = revealed ? offsetAtGraphemeIndex(displayParts, selection.start) : selection.start;
+    const end = revealed ? offsetAtGraphemeIndex(displayParts, selection.end) : selection.end;
+    if (
+      input.selectionStart !== start ||
+      input.selectionEnd !== end ||
+      input.selectionDirection !== (selection.direction ?? "none")
+    ) {
+      input.setSelectionRange(start, end, selection.direction);
     }
-
-    input.setSelectionRange(
-      offsetAtGraphemeIndex(displayParts, selection.start),
-      offsetAtGraphemeIndex(displayParts, selection.end),
-      selection.direction,
-    );
   }
 
   function replace(edit: Edit, insertedText: string, start = edit.start, end = edit.end): void {
@@ -499,37 +507,33 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
     dispatchInput(inputType, null);
   }
 
-  function beginComposition(selection: Selection): CompositionState {
-    const { start, end } = selection;
-    const nextComposition = {
-      start,
-      end,
-      direction: selection.direction ?? "none",
-      originalText: getParts().slice(start, end).join(""),
-    };
-    composition = nextComposition;
-    return nextComposition;
-  }
-
-  function commitComposition(text: string): boolean {
-    const currentComposition = composition;
-    if (!currentComposition) {
-      return false;
-    }
-
+  function finishComposition(range: Selection, text: string): void {
     composition = undefined;
+    canceledCompositionRange = undefined;
     pendingEdit = undefined;
-    if (isDisabled(input) || input.readOnly) {
-      render(currentComposition);
-      return true;
+    if (!text || isDisabled(input) || input.readOnly) {
+      render(range);
+      return;
     }
-    replace({ ...currentComposition, data: text, inputType: "insertFromComposition" }, text);
-    return true;
+    replace({ ...range, data: text, inputType: "insertFromComposition" }, text);
   }
 
   function executeEdit(edit: Edit): void {
     const { data, inputType } = edit;
     let { end, start } = edit;
+
+    // Some IMEs continue after a canceled start. Promote its original range
+    // only when the engine actually sends a composition edit.
+    if (canceledCompositionRange) {
+      if (
+        inputType === "insertCompositionText" ||
+        inputType === "insertFromComposition" ||
+        (inputType === "insertText" && edit.isComposing)
+      ) {
+        composition = canceledCompositionRange;
+      }
+      canceledCompositionRange = undefined;
+    }
 
     if (inputType === "historyUndo" || inputType === "historyRedo") {
       traverseHistory(inputType, edit);
@@ -541,7 +545,7 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
     }
 
     if (isDisabled(input) || input.readOnly) {
-      render({ start, end });
+      render(edit);
       return;
     }
 
@@ -549,11 +553,11 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
     let insertedText = "";
     switch (inputType) {
       case "insertCompositionText": {
-        const currentComposition = composition ?? beginComposition(edit);
+        composition ??= { start, end, direction: edit.direction ?? "none" };
         // Replacing browser-written drafts can end the engine's composition.
         // Keep the original replacement range for either compositionend or the
         // ordinary insertText that some engines deliver after that interruption.
-        render(currentComposition);
+        render(composition);
         return;
       }
       case "insertFromComposition": {
@@ -562,11 +566,8 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
           render();
           return;
         }
-        if (commitComposition(data ?? "")) {
-          return;
-        }
-        insertedText = data ?? "";
-        break;
+        finishComposition(composition ?? edit, data ?? "");
+        return;
       }
       case "insertFromDrop":
       case "insertFromPaste":
@@ -574,14 +575,14 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
       case "insertFromYank":
       case "insertText":
         if (!data) {
-          render({ start, end });
+          render(edit);
           return;
         }
         if (composition && inputType === "insertText") {
           if (edit.isComposing) {
             render(composition);
           } else {
-            commitComposition(data);
+            finishComposition(composition, data);
           }
           return;
         }
@@ -594,17 +595,17 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
         end = start === end ? Math.min(end + 1, parts.length) : end;
         break;
       case "deleteWordBackward":
-        start = start === end ? previousWordBoundary(parts, start) : start;
+        if (start === end) start = revealed ? previousWordBoundary(parts, start) : 0;
         break;
       case "deleteWordForward":
-        end = start === end ? nextWordBoundary(parts, end) : end;
+        if (start === end) end = revealed ? nextWordBoundary(parts, end) : parts.length;
         break;
-      case "deleteByDrag":
       case "deleteContent":
         break;
+      case "deleteByDrag":
       case "deleteByCut":
         if (!revealed) {
-          render({ start, end });
+          render(edit);
           return;
         }
         break;
@@ -623,7 +624,7 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
       default:
         // Autocorrection, autofill-like replacement, and unknown mutations do
         // not become secret state.
-        render({ start, end });
+        render(edit);
         return;
     }
 
@@ -722,18 +723,39 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
       key === "pagedown" ||
       (hasModifier && key === "a")
     ) {
+      if (!event.isComposing) canceledCompositionRange = undefined;
       breakHistoryGroup();
     }
 
-    if (event.defaultPrevented || event.isComposing || composition || event.altKey) {
+    if (
+      !hasModifier ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      composition ||
+      event.altKey
+    ) {
       return;
     }
 
     let inputType: "historyRedo" | "historyUndo" | undefined;
 
-    if (hasModifier && key === "z") {
+    const apple = /Mac|iPhone|iPad|iPod/.test(
+      input.ownerDocument.defaultView?.navigator.platform ?? "",
+    );
+    const primary = apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+    if (!primary) return;
+    // Preserve Latin layout mappings (e.g. QWERTZ). Other layouts can put
+    // marks on Y or punctuation on Shift+Z. Named keys such as Dead stay native.
+    const usePhysicalKey =
+      !/\p{Script=Latin}/u.test(key) &&
+      (/^[\p{Letter}\p{Mark}]$/u.test(key) || (event.shiftKey && /^[\p{P}\p{S}]$/u.test(key)));
+    if (usePhysicalKey ? event.code === "KeyZ" : key === "z") {
       inputType = event.shiftKey ? "historyRedo" : "historyUndo";
-    } else if (event.ctrlKey && !event.metaKey && !event.shiftKey && key === "y") {
+    } else if (
+      !apple &&
+      !event.shiftKey &&
+      (usePhysicalKey ? event.code === "KeyY" : key === "y")
+    ) {
       inputType = "historyRedo";
     }
 
@@ -818,6 +840,7 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
 
   function handlePointerDown(): void {
     pendingEdit = undefined;
+    canceledCompositionRange = undefined;
     breakHistoryGroup();
   }
 
@@ -834,22 +857,19 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
   }
 
   function handleCompositionStart(event: CompositionEvent): void {
-    event.preventDefault();
     breakHistoryGroup();
     clearPendingInput();
-    if (!event.defaultPrevented && !isDisabled(input) && !input.readOnly) {
-      beginComposition(selection());
-    }
+    if (event.defaultPrevented || isDisabled(input) || input.readOnly) return;
+    event.preventDefault();
+    if (event.defaultPrevented) canceledCompositionRange = selection();
+    else composition = selection();
   }
 
   function handleCompositionEnd(event: CompositionEvent): void {
-    const currentComposition = composition;
-    if (!currentComposition) {
-      return;
-    }
-
-    const committedText = event.data || currentComposition.originalText;
-    commitComposition(committedText);
+    const range = composition ?? canceledCompositionRange;
+    if (!range) return;
+    finishComposition(range, event.data);
+    if (!event.data) return;
     skipCompositionCommit = true;
     queueMicrotask(() => {
       skipCompositionCommit = false;

@@ -129,7 +129,7 @@ const apiKey = ref("");
 </template>
 ```
 
-Vue uses `defineModel<string>()`: `modelValue` / `update:modelValue` is its only value API. There is no Vue `value` or `defaultValue` prop. Initialize and reset the field through the model; native form reset keeps its current value. Without a model binding, `defineModel` keeps local editing state. A component ref exposes the native element as `field.input`.
+Vue accepts an optional string through `v-model` and emits a string for each accepted edit. There is no Vue `value` or `defaultValue` prop. Initialize and reset the field through the model; native form reset keeps its current value. Without a model binding, Vue keeps local editing state. Plain `v-model` preserves spaces. With `v-model.trim`, Vue trims each value sent to the parent, and the field reflects the parent’s value after the update. Pasting `" ab cd "` produces `"ab cd"`. A trailing space typed on its own is also trimmed. The component updates the model immediately, including with `.lazy`. A component ref exposes the native element as `field.input`.
 
 Neither component exposes a `type` prop; both use a text input. Both adapters support `revealed` (default `false`), forward native attributes, and reuse the core controller. React's standard `onInput(event)` remains an observer; Vue's `@input` and `@change` receive native events, not a separate value-first callback. Vue model updates happen on each accepted edit.
 
@@ -168,7 +168,9 @@ field.update({
 
 `ValidationMessages` and `ValidationMessageContext` are exported from `secret-input`. Formatters receive `type`, `defaultMessage`, `valueLength` (UTF-16), `minLength` (0 when unset), `maxLength`, and `pattern`; no plaintext value is passed. Missing entries, empty strings, undefined results, and formatter exceptions preserve default errors. A formatter exception is treated as unavailable wording; it does not propagate or interrupt editing. The map replaces the previous map on update; undefined removes all overrides. Only the active rule's formatter runs, and messages disappear when that rule passes. See [message behavior and localization](docs/validation.md#customizing-validation-messages).
 
-React uses ordinary `pattern`, `minLength`, `maxLength`, and `required` props; Vue uses `pattern`, `minlength`, `maxlength`, and `required`. Both also accept `validationMessages` (Vue templates: `:validation-messages="messages"`). Both accept `customValidity` for application errors (Vue templates can use `:custom-validity="error"`). Adapters pass committed prop updates to the controller, including undefined to remove rules. Applications need no manual refresh after framework updates.
+React controlled owners should update the backing value synchronously in `onChange`. Use a transition for dependent work. The React package entry declares a client boundary for React Server Components.
+
+React uses ordinary `pattern`, `minLength`, `maxLength`, and `required` props; Vue uses `pattern`, `minlength`, `maxlength`, and `required`. Both also accept `validationMessages` (Vue templates: `:validation-messages="messages"`). Both accept `customValidity` for application errors (Vue templates can use `:custom-validity="error"`). Vue also accepts `minLength`, `maxLength`, and `readOnly` in render functions. Empty or invalid string length attributes leave that limit unset. Adapters pass committed prop updates to the controller, including undefined to remove rules. Applications need no manual refresh after framework updates.
 
 Set application errors through the controller or framework props:
 

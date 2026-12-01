@@ -1,3 +1,9 @@
+export function historyShortcut(redo = false): string {
+  const modifier = /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? "Command" : "Control";
+  const key = redo ? "{Shift>}z{/Shift}" : "z";
+  return `{${modifier}>}${key}{/${modifier}}`;
+}
+
 export function beforeInput(
   input: HTMLInputElement,
   inputType: string,

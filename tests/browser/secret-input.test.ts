@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cdp, page, server, userEvent } from "vitest/browser";
 
 import { clickOptions } from "./click.ts";
+import { historyShortcut } from "../edit.ts";
 
 import { createSecretInput } from "../../src/index.ts";
 import type { SecretInputController } from "../../src/index.ts";
@@ -101,11 +102,6 @@ function paste(data: string): void {
   });
   input.dispatchEvent(event);
   beforeInput("insertFromPaste");
-}
-
-function shortcut(key: string, shift = false): string {
-  const shiftedKey = shift ? `{Shift>}${key}{/Shift}` : key;
-  return `{Ctrl>}${shiftedKey}{/Ctrl}`;
 }
 
 describe("secret input browser contract", () => {
@@ -249,10 +245,10 @@ describe("secret input browser contract", () => {
   it("keeps the native context menu and provides secret-state undo and redo", async () => {
     reset();
     await userEvent.type(input, "abc", { skipClick: true });
-    await userEvent.keyboard(shortcut("z"));
+    await userEvent.keyboard(historyShortcut());
     expect(field.value).toBe("");
 
-    await userEvent.keyboard(shortcut("z", true));
+    await userEvent.keyboard(historyShortcut(true));
     expect(field.value).toBe("abc");
 
     input.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
@@ -406,7 +402,7 @@ describe("secret input browser contract", () => {
     expect(field.value).toBe("keptx");
     expect(input.value).toBe("•••••");
     await userEvent.click(input, clickOptions);
-    await userEvent.keyboard(shortcut("z"));
+    await userEvent.keyboard(historyShortcut());
     expect(field.value).toBe("kept");
   });
 

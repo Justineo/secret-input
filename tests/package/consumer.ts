@@ -31,6 +31,9 @@ createElement(SecretInput, { type: "password" });
 createElement(SecretInput, { redacted: false });
 
 import { SecretInput as VueSecretInput } from "secret-input/vue";
+import type { SecretInputProps as VueSecretInputProps } from "secret-input/vue";
+const nativeProps: VueSecretInputProps = { name: "key", placeholder: "Key", disabled: true };
+void nativeProps;
 // @ts-expect-error Vue does not declare a configurable type prop.
 const vueProps: InstanceType<typeof VueSecretInput>["$props"] = { type: "password" };
 void vueProps;

@@ -3,17 +3,17 @@ import { userEvent } from "vitest/browser";
 
 import { createSecretInput } from "../../src/index.ts";
 import type { SecretInputController } from "../../src/index.ts";
-import { beforeInput, composition } from "../edit.ts";
+import { beforeInput, composition, historyShortcut } from "../edit.ts";
 
 let input: HTMLInputElement;
 let field: SecretInputController;
 
 async function undo(): Promise<void> {
-  await userEvent.keyboard("{Ctrl>}z{/Ctrl}");
+  await userEvent.keyboard(historyShortcut());
 }
 
 async function redo(): Promise<void> {
-  await userEvent.keyboard("{Ctrl>}{Shift>}z{/Shift}{/Ctrl}");
+  await userEvent.keyboard(historyShortcut(true));
 }
 
 describe("history browser contract", () => {
