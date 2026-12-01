@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   verify:
-    uses: ./.github/workflows/ci.yml
+    uses: ./.github/workflows/verify.yml
 
   release:
     needs: verify
