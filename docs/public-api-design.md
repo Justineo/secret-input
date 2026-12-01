@@ -1,6 +1,6 @@
 # Secret Input public API design
 
-Status: controller-based design implemented on 2026-09-06. The goal is avoiding unwanted browser autofill and password suggestions, not removing plaintext from DOM value. Component capability coverage does not require drop-in native-input or arbitrary form-library compatibility. The core exposes explicit state and update operations while retaining native input interaction. React uses value/onChange with controlled and uncontrolled modes; Vue uses defineModel. There is no React onCommit.
+Status: controller-based design implemented on 2026-09-06. The goal is avoiding unwanted browser autofill and password suggestions, not removing plaintext from DOM value. Component capability coverage does not require drop-in native-input or arbitrary form-library compatibility. The core exposes explicit state and update operations while retaining native input interaction. React uses value/onChange with controlled and uncontrolled modes; Vue uses its component model. There is no React onCommit.
 
 ## Start with actual tasks
 
@@ -111,7 +111,7 @@ There is one application-value callback: onChange. Standard onInput(event) still
 
 Do not add onCommit, map core change to a second React application-value callback, or report Enter or blur as another immediate onChange.
 
-## Vue: defineModel
+## Vue component model
 
 ```vue
 <script setup lang="ts">
@@ -126,9 +126,9 @@ const apiKey = ref("");
 </template>
 ```
 
-The component uses `defineModel<string>()` and only the `modelValue` / `update:modelValue` value protocol. It has no parallel Vue value/defaultValue interface and declares no model default that could cause parent and child initial values to diverge. An undefined model appears as an empty string on the input surface.
+The component uses Vue’s `useModel` with an optional string prop and a string update event. It has no parallel Vue value/defaultValue interface and declares no model default that could cause parent and child initial values to diverge. An undefined model appears as an empty string on the input surface.
 
-An accepted edit writes to the model. After Vue finishes updating, the controller synchronizes with the final model. Parent acceptance of the same value preserves history; rejection restores the parent value. Without a parent model binding, use defineModel's built-in local state rather than a separate uncontrolled implementation.
+An accepted edit writes to the model. After Vue finishes updating, the controller synchronizes with the final model. Parent acceptance of the same value preserves history; rejection restores the parent value. Without a parent model binding, use Vue’s built-in local model state rather than a separate uncontrolled implementation.
 
 Initialization and reset use the model. There is no independent reset default; native reset retains the current model, including a local model without a parent binding. Applications restore initial records by updating the model themselves.
 

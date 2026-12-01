@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SMTP configuration test</title>
+  </head>
+  <body>
+    <h1>SMTP configuration</h1>
+    <template>
+      <form method="post">
+        <p>
+          <label>SMTP username <input id="smtp_username" name="smtp_username" /></label>
+        </p>
+        <p>
+          <label>SMTP password <input id="smtp_password" name="smtp_password" /></label>
+        </p>
+        <button type="submit">Check test value</button>
+        <button type="reset">Reset</button>
+        <output></output>
+      </form>
+    </template>
+    <script type="module">
+      import { createSecretInput } from "../../src/index.ts";
+
+      const form = document.importNode(
+        document.querySelector("template").content.querySelector("form"),
+        true,
+      );
+      const input = form.elements.namedItem("smtp_password");
+      const output = form.querySelector("output");
+      const params = new URLSearchParams(location.search);
+      const expected = params.has("pinyin") ? "mint你leaf" : "mint leaf";
+      if (params.has("trace")) {
+        for (const type of [
+          "compositionstart",
+          "compositionupdate",
+          "beforeinput",
+          "input",
+          "compositionend",
+          "change",
+        ]) {
+          form.addEventListener(
+            type,
+            (event) => {
+              if (event.target === input) {
+                console.debug(
+                  type,
+                  event.inputType,
+                  event.isTrusted,
+                  event.isComposing,
+                  input.selectionStart,
+                  input.selectionEnd,
+                );
+              }
+            },
+            true,
+          );
+        }
+      }
+      if (params.has("native")) {
+        input.type = "password";
+        input.autocomplete = "off";
+      } else {
+        createSecretInput(input);
+      }
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        output.textContent = new FormData(form).get(input.name) === expected ? "Match" : "Mismatch";
+      });
+      form.addEventListener("reset", () => {
+        output.textContent = "";
+      });
+      document.body.append(form);
+    </script>
+  </body>
+</html>

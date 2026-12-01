@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { nextTick, shallowRef, watch } from "vue";
+import { nextTick, shallowRef, useModel, watch } from "vue";
+import type { ComponentPublicInstance, InputHTMLAttributes } from "vue";
 
 import { createSecretInput, redact } from "../secret-input.ts";
 import type { SecretInputController, SecretInputOptions } from "../secret-input.ts";
@@ -11,21 +12,41 @@ defineOptions({
   name: "SecretInput",
 });
 
-const props = defineProps<{
+// Native attributes stay in $attrs so Vue applies them directly to the input.
+interface Props
+  extends /* @vue-ignore */ Omit<
+    InputHTMLAttributes,
+    | "value"
+    | "type"
+    | "onChange"
+    | "onInput"
+    | "required"
+    | "readonly"
+    | "minlength"
+    | "maxlength"
+    | "pattern"
+  > {
   revealed?: boolean;
+  modelValue?: string | undefined;
+  modelModifiers?: Record<string, boolean>;
   pattern?: string;
   minlength?: number | string;
   maxlength?: number | string;
+  minLength?: number | string;
+  maxLength?: number | string;
   required?: boolean;
   readonly?: boolean;
+  readOnly?: boolean;
   customValidity?: string | undefined;
   validationMessages?: ValidationMessages | undefined;
   value?: never;
   defaultValue?: never;
-}>();
+}
+const props = defineProps<Props>();
 
-const model = defineModel<string>();
+const model = useModel(props, "modelValue");
 const emit = defineEmits<{
+  "update:modelValue": [value: string];
   change: [event: Event];
   input: [event: InputEvent];
 }>();
@@ -38,14 +59,22 @@ defineExpose({
   },
 });
 
+function lengthOption(value: number | string | undefined): number | undefined {
+  if (typeof value !== "string") return value;
+  const text = value.trim();
+  if (!/^\d+$/.test(text)) return undefined;
+  const length = Number(text);
+  return length <= 2 ** 31 - 1 ? length : undefined;
+}
+
 function getOptions(): SecretInputOptions {
   return {
     value: model.value ?? "",
     defaultValue: model.value ?? "",
     revealed: props.revealed,
     pattern: props.pattern,
-    minLength: props.minlength === undefined ? undefined : Number(props.minlength),
-    maxLength: props.maxlength === undefined ? undefined : Number(props.maxlength),
+    minLength: lengthOption(props.minlength ?? props.minLength),
+    maxLength: lengthOption(props.maxlength ?? props.maxLength),
     required: props.required,
     customValidity: props.customValidity,
     validationMessages: props.validationMessages && { ...props.validationMessages },
@@ -56,17 +85,25 @@ function sync(): void {
   controller.value?.update(getOptions());
 }
 
-function setInput(element: unknown): void {
+function setInput(node: Element | ComponentPublicInstance | null): void {
+  // This ref belongs to the template's native input, including during iframe hydration.
+  const element = node as HTMLInputElement | null;
+  if (element === controller.value?.input) {
+    sync();
+    return;
+  }
   controller.value?.input.removeEventListener("change", handleChange);
   controller.value?.input.removeEventListener("input", handleInput);
-  if (!(element instanceof HTMLInputElement)) {
+  if (!element) {
     controller.value = undefined;
     return;
   }
 
-  controller.value = createSecretInput(element, getOptions());
-  element.readOnly = props.readonly;
-  sync();
+  const options = getOptions();
+  controller.value = createSecretInput(element, options);
+  element.readOnly = props.readonly || props.readOnly;
+  // Hydration can reuse an input with an existing controller, which ignores creation options.
+  controller.value.update(options);
   element.addEventListener("change", handleChange);
   element.addEventListener("input", handleInput);
 }
@@ -95,7 +132,8 @@ watch(getOptions, sync, { flush: "post" });
     autocorrect="off"
     spellcheck="false"
     v-bind="{ ...$attrs, ...passwordManagerAttributes }"
-    :readonly="!controller || props.readonly"
+    style="ime-mode: disabled"
+    :readonly="!controller || props.readonly || props.readOnly"
     :required="props.required"
     :value.attr="initialPresentation"
     type="text"

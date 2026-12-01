@@ -9,8 +9,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { clickOptions } from "./click.ts";
+import { historyShortcut } from "../edit.ts";
 
 import type { ValidationMessages } from "../../src/index.ts";
+import { createSecretInput } from "../../src/index.ts";
 import { SecretInput as ReactSecretInput } from "../../src/react.ts";
 import { SecretInput as VueSecretInput } from "../../src/vue.ts";
 
@@ -29,6 +31,75 @@ describe("framework input browser contract", () => {
   afterEach(() => {
     unmount();
     container.remove();
+  });
+
+  it("hydrates a Vue input created by an iframe document", async () => {
+    const frame = document.createElement("iframe");
+    container.append(frame);
+    const host = frame.contentDocument!.body;
+    const props = { modelValue: "ab", name: "token" };
+    host.innerHTML = await renderVueToString(createSSRApp(() => h(VueSecretInput, props)));
+    const input = host.querySelector("input")!;
+    const field = createSecretInput(input, { value: "stale", revealed: true });
+    const observed: string[] = [];
+    const app = createSSRApp(() =>
+      h(VueSecretInput, {
+        ...props,
+        onVnodeMounted: () => observed.push(field.value, input.value),
+      }),
+    );
+    app.mount(host);
+    unmount = () => app.unmount();
+    expect(observed).toEqual(["ab", "••"]);
+    await nextTick();
+    expect(host.firstElementChild).toBe(input);
+    expect(input.readOnly).toBe(false);
+    expect(input.value).toBe("••");
+  });
+
+  it("preserves the Vue input method hint through string style updates", async () => {
+    const color = ref("red");
+    const app = createApp(() => h(VueSecretInput, { style: `color: ${color.value}` }));
+    app.mount(container);
+    unmount = () => app.unmount();
+    color.value = "blue";
+    await nextTick();
+    expect(field().style.color).toBe("blue");
+    if (CSS.supports("ime-mode", "disabled")) {
+      expect(field().style.getPropertyValue("ime-mode")).toBe("disabled");
+    }
+  });
+
+  it("submits actual values to a React Action and resets its uncontrolled input", async () => {
+    let submitted: FormData | undefined;
+    function Fixture() {
+      const [value, setValue] = useState("a");
+      return createElement(
+        "form",
+        {
+          action: (data: FormData) => {
+            submitted = data;
+          },
+        },
+        createElement(ReactSecretInput, { name: "controlled", value, onChange: setValue }),
+        createElement(ReactSecretInput, { name: "uncontrolled", defaultValue: "b" }),
+      );
+    }
+    const root = createRoot(container);
+    unmount = () => root.unmount();
+    flushSync(() => root.render(createElement(Fixture)));
+    const form = container.querySelector("form")!;
+    const [controlled, uncontrolled] = form.querySelectorAll("input");
+    for (const input of [controlled!, uncontrolled!]) {
+      input.focus();
+      input.setSelectionRange(1, 1);
+      await userEvent.keyboard("x");
+    }
+    form.requestSubmit();
+    await expect.poll(() => submitted?.get("uncontrolled")).toBe("bx");
+    expect(submitted?.get("controlled")).toBe("ax");
+    await expect.poll(() => new FormData(form).get("uncontrolled")).toBe("b");
+    expect(new FormData(form).get("controlled")).toBe("ax");
   });
 
   it.each(["React", "Vue"])(
@@ -201,7 +272,7 @@ describe("framework input browser contract", () => {
       expect(input.checkValidity()).toBe(true);
       expect(changes).toEqual(["ABCDE"]);
       input.focus();
-      await userEvent.keyboard("{Ctrl>}z{/Ctrl}");
+      await userEvent.keyboard(historyShortcut());
       expect(new FormData(input.form!).get("secret")).toBe("ABCD");
       await update({ ...initial, customValidity: "Server error" });
       expect(input.validationMessage).toBe("Server error");
@@ -336,7 +407,7 @@ describe("framework input browser contract", () => {
     expect(changes).toEqual(["basex"]);
   });
 
-  it("keeps Vue defineModel synchronized through typing, reset and attribute updates", async () => {
+  it("keeps Vue v-model synchronized through typing, reset and attribute updates", async () => {
     const value = ref("base");
     const className = ref("first");
     const changes: string[] = [];

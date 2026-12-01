@@ -3,7 +3,7 @@ import { userEvent } from "vitest/browser";
 
 import { createSecretInput } from "../../src/index.ts";
 import type { SecretInputController } from "../../src/index.ts";
-import { beforeInput } from "../edit.ts";
+import { beforeInput, historyShortcut } from "../edit.ts";
 
 let field: SecretInputController;
 let input: HTMLInputElement;
@@ -44,9 +44,9 @@ describe("edit reconciliation in browsers", () => {
       expect(field.value).toBe("aXbc");
       expect(new FormData(form).get("secret")).toBe("aXbc");
       expect(received).toEqual(["abc", "aXbc"]);
-      await userEvent.keyboard("{Ctrl>}z{/Ctrl}");
+      await userEvent.keyboard(historyShortcut());
       expect(field.value).toBe("abc");
-      await userEvent.keyboard("{Ctrl>}z{/Ctrl}");
+      await userEvent.keyboard(historyShortcut());
       expect(field.value).toBe("a👩‍💻bc");
       expect(input.selectionStart).toBe(revealed ? 6 : 2);
     },
@@ -67,7 +67,7 @@ describe("edit reconciliation in browsers", () => {
       await userEvent.keyboard("X");
       expect(field.value).toBe("aXc");
       expect(new FormData(form).get("secret")).toBe("aXc");
-      await userEvent.keyboard("{Ctrl>}z{/Ctrl}");
+      await userEvent.keyboard(historyShortcut());
       expect(field.value).toBe("abc");
       expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([
         1,

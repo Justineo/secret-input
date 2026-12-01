@@ -11,6 +11,10 @@
   "separateMultipleMajor": true,
   "packageRules": [
     {
+      "matchDepNames": ["vue-minimum"],
+      "enabled": false
+    },
+    {
       "matchDepTypes": ["dependencies", "devDependencies"],
       "rangeStrategy": "bump"
     },

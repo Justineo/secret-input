@@ -24,7 +24,11 @@ function snapshot(field: SecretInputController) {
 }
 
 describe("secret-state history", () => {
-  beforeEach(() => document.body.replaceChildren());
+  beforeEach(({ onTestFinished }) => {
+    document.body.replaceChildren();
+    const platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
+    onTestFinished(() => platform.mockRestore());
+  });
 
   it("restores a backward selection and keeps redo independent of later navigation", () => {
     const field = createInput("abcd");

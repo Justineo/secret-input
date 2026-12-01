@@ -149,6 +149,8 @@ jobs:
         run: vp build
 
       - name: Deploy to Void
-        run: vp exec void deploy --skip-build --project secret-input
+        run: |
+          vp exec void connect "$VOID_API_URL" --no-login
+          vp exec void deploy --platform void --skip-build --project secret-input
         env:
           VOID_API_URL: https://api.void.cloud
