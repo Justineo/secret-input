@@ -215,6 +215,26 @@ function collapsed(position: number): Selection {
   return { start: position, end: position };
 }
 
+function historyInputType(
+  event: KeyboardEvent,
+  key: string,
+  platform: string,
+): "historyRedo" | "historyUndo" | undefined {
+  const apple = /Mac|iPhone|iPad|iPod/.test(platform);
+  if (apple ? !event.metaKey : !event.ctrlKey) return;
+  // Preserve Latin layout mappings (e.g. QWERTZ). Other layouts can put
+  // marks on Y or punctuation on Shift+Z. Named keys such as Dead stay native.
+  const usePhysicalKey =
+    !/\p{Script=Latin}/u.test(key) &&
+    (/^[\p{Letter}\p{Mark}]$/u.test(key) || (event.shiftKey && /^[\p{P}\p{S}]$/u.test(key)));
+  if (usePhysicalKey ? event.code === "KeyZ" : key === "z") {
+    return event.shiftKey ? "historyRedo" : "historyUndo";
+  }
+  if (!apple && !event.shiftKey && (usePhysicalKey ? event.code === "KeyY" : key === "y")) {
+    return "historyRedo";
+  }
+}
+
 function createController(input: HTMLInputElement, options: SecretInputOptions): Controller {
   let composition: Selection | undefined;
   let canceledCompositionRange: Selection | undefined;
@@ -352,10 +372,9 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
     if (revision !== renderRevision) return;
     // The native slot can be changed outside the controller. Barred controls
     // hide their validationMessage until they become editable again.
-    const hasCustomError = input.validity.customError;
     if (
       !input.willValidate ||
-      hasCustomError !== Boolean(message) ||
+      input.validity.customError !== Boolean(message) ||
       (message && input.validationMessage !== message)
     ) {
       input.setCustomValidity(message);
@@ -714,54 +733,34 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
   function handleKeyDown(event: KeyboardEvent): void {
     pendingEdit = undefined;
     const key = event.key.toLowerCase();
-    const hasModifier = event.ctrlKey || event.metaKey;
     if (
       key.startsWith("arrow") ||
       key === "home" ||
       key === "end" ||
       key === "pageup" ||
       key === "pagedown" ||
-      (hasModifier && key === "a")
+      ((event.ctrlKey || event.metaKey) && key === "a")
     ) {
       if (!event.isComposing) canceledCompositionRange = undefined;
       breakHistoryGroup();
     }
 
     if (
-      !hasModifier ||
+      event.ctrlKey === event.metaKey ||
+      event.altKey ||
       event.defaultPrevented ||
       event.isComposing ||
-      composition ||
-      event.altKey
+      composition
     ) {
       return;
     }
 
-    let inputType: "historyRedo" | "historyUndo" | undefined;
-
-    const apple = /Mac|iPhone|iPad|iPod/.test(
+    const inputType = historyInputType(
+      event,
+      key,
       input.ownerDocument.defaultView?.navigator.platform ?? "",
     );
-    const primary = apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
-    if (!primary) return;
-    // Preserve Latin layout mappings (e.g. QWERTZ). Other layouts can put
-    // marks on Y or punctuation on Shift+Z. Named keys such as Dead stay native.
-    const usePhysicalKey =
-      !/\p{Script=Latin}/u.test(key) &&
-      (/^[\p{Letter}\p{Mark}]$/u.test(key) || (event.shiftKey && /^[\p{P}\p{S}]$/u.test(key)));
-    if (usePhysicalKey ? event.code === "KeyZ" : key === "z") {
-      inputType = event.shiftKey ? "historyRedo" : "historyUndo";
-    } else if (
-      !apple &&
-      !event.shiftKey &&
-      (usePhysicalKey ? event.code === "KeyY" : key === "y")
-    ) {
-      inputType = "historyRedo";
-    }
-
-    if (!inputType) {
-      return;
-    }
+    if (!inputType) return;
 
     event.preventDefault();
     executeEdit({ ...selection(), data: null, inputType });

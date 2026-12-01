@@ -305,8 +305,8 @@ describe("createSecretInput", () => {
   it.each(["end", "draft", "commit"])(
     "uses the original selection when a canceled start continues via %s",
     (path) => {
-      const { input } = createInput("abcd");
-      const field = createSecretInput(input);
+      const field = createInput("abcd");
+      const { input } = field;
       const edits = vi.fn();
       input.addEventListener("input", edits);
       input.setSelectionRange(1, 3);
@@ -355,35 +355,29 @@ describe("createSecretInput", () => {
     expect(field.value).toBe(expected);
   });
 
-  it.each(["MacIntel", "Win32"])(
+  it.for(["MacIntel", "Win32"])(
     "uses platform shortcuts with non-Latin layouts on %s",
-    (platform) => {
+    (platform, { onTestFinished }) => {
+      const platformSpy = vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
+      onTestFinished(() => platformSpy.mockRestore());
       const field = createInput();
       const { input } = field;
-      const platformSpy = vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
-      try {
-        beforeInput(input, "insertText", "edit");
-        const apple = platform === "MacIntel";
-        expect(keyDown(input, "y", { ctrlKey: true }).defaultPrevented).toBe(!apple);
-        expect(
-          keyDown(input, "y", { code: "KeyZ", metaKey: apple, ctrlKey: !apple, shiftKey: true })
-            .defaultPrevented,
-        ).toBe(false);
-        expect(
-          keyDown(input, "я", { code: "KeyZ", metaKey: apple, ctrlKey: !apple }).defaultPrevented,
-        ).toBe(true);
-        expect(field.value).toBe("");
-        const primary = { metaKey: apple, ctrlKey: !apple };
-        expect(
-          keyDown(input, "~", { ...primary, shiftKey: true, code: "KeyZ" }).defaultPrevented,
-        ).toBe(true);
-        expect(field.value).toBe("edit");
-        keyDown(input, "z", primary);
-        expect(keyDown(input, "ั", { ...primary, code: "KeyY" }).defaultPrevented).toBe(!apple);
-        expect(field.value).toBe(apple ? "" : "edit");
-      } finally {
-        platformSpy.mockRestore();
-      }
+      beforeInput(input, "insertText", "edit");
+      const apple = platform === "MacIntel";
+      const primary = { metaKey: apple, ctrlKey: !apple };
+      expect(keyDown(input, "y", { ctrlKey: true }).defaultPrevented).toBe(!apple);
+      expect(
+        keyDown(input, "y", { ...primary, code: "KeyZ", shiftKey: true }).defaultPrevented,
+      ).toBe(false);
+      expect(keyDown(input, "я", { ...primary, code: "KeyZ" }).defaultPrevented).toBe(true);
+      expect(field.value).toBe("");
+      expect(
+        keyDown(input, "~", { ...primary, shiftKey: true, code: "KeyZ" }).defaultPrevented,
+      ).toBe(true);
+      expect(field.value).toBe("edit");
+      keyDown(input, "z", primary);
+      expect(keyDown(input, "ั", { ...primary, code: "KeyY" }).defaultPrevented).toBe(!apple);
+      expect(field.value).toBe(apple ? "" : "edit");
     },
   );
 

@@ -37,15 +37,14 @@ describe("framework input browser contract", () => {
     const frame = document.createElement("iframe");
     container.append(frame);
     const host = frame.contentDocument!.body;
-    const fixture = () => h(VueSecretInput, { modelValue: "ab", name: "token" });
-    host.innerHTML = await renderVueToString(createSSRApp(fixture));
+    const props = { modelValue: "ab", name: "token" };
+    host.innerHTML = await renderVueToString(createSSRApp(() => h(VueSecretInput, props)));
     const input = host.querySelector("input")!;
     const field = createSecretInput(input, { value: "stale", revealed: true });
     const observed: string[] = [];
     const app = createSSRApp(() =>
       h(VueSecretInput, {
-        modelValue: "ab",
-        name: "token",
+        ...props,
         onVnodeMounted: () => observed.push(field.value, input.value),
       }),
     );
