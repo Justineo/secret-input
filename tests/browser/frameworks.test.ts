@@ -19,8 +19,8 @@ import { SecretInput as VueSecretInput } from "../../src/vue.ts";
 let container: HTMLDivElement;
 let unmount: () => void;
 
-function field(): HTMLInputElement {
-  return container.querySelector<HTMLInputElement>("input")!;
+function field(): HTMLTextAreaElement {
+  return container.querySelector<HTMLTextAreaElement>("textarea")!;
 }
 
 describe("framework input browser contract", () => {
@@ -39,7 +39,7 @@ describe("framework input browser contract", () => {
     const host = frame.contentDocument!.body;
     const props = { modelValue: "ab", name: "token" };
     host.innerHTML = await renderVueToString(createSSRApp(() => h(VueSecretInput, props)));
-    const input = host.querySelector("input")!;
+    const input = host.querySelector("textarea")!;
     const field = createSecretInput(input, { value: "stale", revealed: true });
     const observed: string[] = [];
     const app = createSSRApp(() =>
@@ -57,7 +57,7 @@ describe("framework input browser contract", () => {
     expect(input.value).toBe("••");
   });
 
-  it("preserves the Vue input method hint through string style updates", async () => {
+  it("preserves single-line Vue semantics through string style updates", async () => {
     const color = ref("red");
     const app = createApp(() => h(VueSecretInput, { style: `color: ${color.value}` }));
     app.mount(container);
@@ -65,9 +65,8 @@ describe("framework input browser contract", () => {
     color.value = "blue";
     await nextTick();
     expect(field().style.color).toBe("blue");
-    if (CSS.supports("ime-mode", "disabled")) {
-      expect(field().style.getPropertyValue("ime-mode")).toBe("disabled");
-    }
+    expect(field().rows).toBe(1);
+    expect(field().getAttribute("aria-multiline")).toBe("false");
   });
 
   it("submits actual values to a React Action and resets its uncontrolled input", async () => {
@@ -89,7 +88,7 @@ describe("framework input browser contract", () => {
     unmount = () => root.unmount();
     flushSync(() => root.render(createElement(Fixture)));
     const form = container.querySelector("form")!;
-    const [controlled, uncontrolled] = form.querySelectorAll("input");
+    const [controlled, uncontrolled] = form.querySelectorAll("textarea");
     for (const input of [controlled!, uncontrolled!]) {
       input.focus();
       input.setSelectionRange(1, 1);
@@ -131,7 +130,7 @@ describe("framework input browser contract", () => {
       }
       const input = field();
       expect(input.readOnly).toBe(true);
-      expect(input.type).toBe("text");
+      expect(input.localName).toBe("textarea");
       await page.elementLocator(input).click(clickOptions);
       await userEvent.keyboard("before");
       expect(input.value).toBe("");

@@ -249,7 +249,8 @@ it("protects the caret after a browser repeats a canceled edit and supports hist
   insert("Y");
   expect(new FormData(form).get("api_key")).toBe("aXYbcd");
   deleteText("historyUndo");
-  expect(new FormData(form).get("api_key")).toBe("aXbcd");
+  // X and Y were contiguous typing, even though the browser repeated X.
+  expect(new FormData(form).get("api_key")).toBe("abcd");
   deleteText("historyRedo");
   expect(new FormData(form).get("api_key")).toBe("aXYbcd");
 });

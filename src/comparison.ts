@@ -17,13 +17,12 @@ function requiredElement<T extends Element>(selector: string): T {
   return element;
 }
 
-type Support = "supported" | "caveats" | "unsupported" | "unverified";
+type Support = "supported" | "caveats" | "unsupported" | "inapplicable";
 type Assessment = readonly [status: Support, detail: string, ...details: string[]];
 type BrowserSupport = readonly [Assessment, Assessment, Assessment, Assessment];
 type MatrixRow = {
   label: string;
   solutions: readonly [
-    BrowserSupport,
     BrowserSupport,
     BrowserSupport,
     BrowserSupport,
@@ -60,19 +59,13 @@ const supportLabels: Record<Support, string> = {
   supported: "Supported",
   caveats: "Supported with caveats",
   unsupported: "Unsupported",
-  unverified: "Unverified",
+  inapplicable: "Not applicable",
 };
 
-const unverified = allBrowsers(
-  "unverified",
-  "This behavior has not been verified for this implementation.",
+const nativePasswordPairing = allBrowsers(
+  "inapplicable",
+  "The field is already a native password field. The pairing check concerns a text field being treated as a username.",
 );
-const filledOnClick =
-  "The browser marked the secret for autofill on load. Clicking filled the saved username and offered the account.";
-const clearTextarea = [
-  "supported",
-  "The textarea stayed empty on load and reload in the tested layouts.",
-] as const;
 
 const nativeValueConcealment = allBrowsers("supported", "The actual value is not read out.");
 
@@ -112,36 +105,21 @@ const supportMatrix = [
     label: "No automatic autofill",
     solutions: [
       [
-        ["unsupported", "Both fields are filled automatically."],
-        ["unsupported", "Both fields are filled automatically."],
+        [
+          "unsupported",
+          "The browser marks the field for autofill on load and exposes the saved password on interaction.",
+        ],
+        [
+          "unsupported",
+          "The browser marks the field for autofill on load and exposes the saved password on interaction.",
+        ],
         ["unsupported", "Both fields are filled automatically."],
         noAutomaticFill[3],
       ],
       noAutomaticFill,
       noAutomaticFill,
       noAutomaticFill,
-      [
-        [
-          "caveats",
-          "A following password field can cause a saved username to be filled on interaction.",
-        ],
-        [
-          "caveats",
-          "A following password field can cause a saved username to be filled on interaction.",
-        ],
-        ["caveats", "A following password field can cause a saved username to be filled on load."],
-        noAutomaticFill[3],
-      ],
-      [
-        clearTextarea,
-        clearTextarea,
-        [
-          "supported",
-          clearTextarea[1],
-          "Firefox filled a neighboring ordinary SMTP username input even with autocomplete off. A visible single-line textarea for the account kept both fields clear.",
-        ],
-        clearTextarea,
-      ],
+      noAutomaticFill,
     ],
   },
   {
@@ -167,10 +145,6 @@ const supportMatrix = [
       ],
       allBrowsers("supported", "No password suggestions observed."),
       allBrowsers(
-        "caveats",
-        "A following password field can trigger a saved-account menu on this field.",
-      ),
-      allBrowsers(
         "supported",
         "No credential menu appeared on the textarea during focus, typing, clearing or refocus.",
       ),
@@ -179,22 +153,27 @@ const supportMatrix = [
   {
     label: "Avoids pairing with a following password",
     solutions: [
-      unverified,
-      unverified,
-      unverified,
-      unverified,
+      nativePasswordPairing,
+      nativePasswordPairing,
       [
-        ["unsupported", filledOnClick],
-        ["unsupported", filledOnClick],
+        ["unsupported", "The browser filled the saved username on interaction in both layouts."],
+        ["unsupported", "The browser filled the saved username on interaction in both layouts."],
         [
           "unsupported",
-          "Firefox filled the saved username on load and refresh and offered the account on focus.",
+          "The browser filled the saved username on load and refresh in both layouts.",
         ],
-        ["unsupported", "Safari offered the account on focus. No automatic write was observed."],
+        [
+          "unsupported",
+          "Safari offered a strong password in both layouts. The field stayed empty on load and refresh.",
+        ],
       ],
       allBrowsers(
         "supported",
-        "The secret stayed empty and offered no saved account in either layout.",
+        "The textarea stayed empty and offered no credentials in either layout.",
+      ),
+      allBrowsers(
+        "supported",
+        "The secret stayed empty and offered no credentials in either layout.",
       ),
     ],
   },
@@ -205,7 +184,6 @@ const supportMatrix = [
       nativeValueConcealment,
       cssValueConcealment,
       cssValueConcealment,
-      allBrowsers("supported", "The actual value is not read out."),
       allBrowsers(
         "supported",
         "The accessibility value and VoiceOver returned bullets on refocus and after Show and Hide.",
@@ -219,8 +197,10 @@ const supportMatrix = [
       nativeClipboard,
       cssClipboard,
       cssClipboard,
-      allBrowsers("supported", "Copy and cut are blocked; menu items remain enabled."),
-      unverified,
+      allBrowsers(
+        "supported",
+        "Concealed copy and cut preserved the clipboard and the secret. Revealing enabled both operations.",
+      ),
     ],
   },
   {
@@ -232,12 +212,7 @@ const supportMatrix = [
       allBrowsers("supported", "Native undo/redo."),
       allBrowsers(
         "caveats",
-        "Keyboard undo/redo supported.",
-        "Edit grouping and menu support may differ from native inputs.",
-      ),
-      allBrowsers(
-        "caveats",
-        "Keyboard undo and redo restored edits. Native history menus are unverified.",
+        "Keyboard undo and redo restored edits. The native Edit menu did not traverse the controller history.",
       ),
     ],
   },
@@ -258,12 +233,6 @@ const supportMatrix = [
         ["supported", "Disabled via ime-mode: disabled."],
         ["unsupported", "IME remains active; composition drafts are not filtered."],
       ],
-      [
-        ["supported", "Prewarmed with two mask characters to disable IME, even while empty."],
-        ["caveats", "Confirmed text is committed once; composition drafts are not shown."],
-        ["supported", "Disabled via ime-mode: disabled."],
-        ["caveats", "Confirmed text is committed once; composition drafts are not shown."],
-      ],
       allBrowsers(
         "supported",
         "Apple Pinyin committed the selected character once. VoiceOver can announce the new candidate during entry.",
@@ -277,11 +246,7 @@ const supportMatrix = [
       nativePasswordRecognition,
       allBrowsers("unsupported", "Recognized as a regular text field by assistive technology."),
       allBrowsers("unsupported", "Recognized as a text area by assistive technology."),
-      allBrowsers("unsupported", "Recognized as a regular text field by assistive technology."),
-      allBrowsers(
-        "unsupported",
-        "Recognized as a text area, or as a text field with the explicit single-line role.",
-      ),
+      allBrowsers("unsupported", "Recognized as a single-line text field by assistive technology."),
     ],
   },
 ] as const satisfies readonly MatrixRow[];
@@ -291,7 +256,7 @@ export function initializeComparison(root: HTMLElement, onReset: () => void): vo
   template.innerHTML = comparisonHTML;
   root.replaceChildren(template.content.cloneNode(true));
 
-  const masked = requiredElement<HTMLInputElement>("#masked-signing-secret");
+  const masked = requiredElement<HTMLTextAreaElement>("#masked-signing-secret");
   const controller = createSecretInput(masked);
   const textarea = requiredElement<HTMLTextAreaElement>("#textarea-signing-secret");
   const textareaStatus = requiredElement<HTMLElement>("#textarea-status");
@@ -398,9 +363,9 @@ export function renderSupportMatrix(): void {
         const columnIndex = rowButtons.length;
         rowButtons.push(button);
         button.setAttribute("aria-label", description);
-        if (status === "unverified" || status === "caveats") {
+        if (status === "caveats") {
           const marker = document.createElement("span");
-          marker.className = status === "unverified" ? "browser-unverified" : "browser-caveat";
+          marker.className = "browser-caveat";
           marker.append(icon);
           button.append(marker);
         } else {

@@ -7,7 +7,7 @@ Keep autofill out of API keys, tokens, and other non-login secrets.
 - **Wrong values.** Browser heuristics can pair unrelated fields as a login, even when they are far apart. Autofill can then replace configuration values with a saved username and password. Changes to fields outside the viewport, or to masked secrets, are easy to miss. Submitting the form can send a login password where an API key was expected and break a production integration.
 - **Repeated interruptions.** Saved-password and password-generation menus can cover controls and reappear on focus. Users have to dismiss irrelevant suggestions while entering or reviewing configuration.
 
-`createSecretInput()` keeps the actual value in a controller and renders bullets in a native text input. Browser and extension writes cannot silently replace that state. No wrapper or Shadow DOM. The goal is avoiding unwanted autofill and password suggestions, not keeping plaintext out of DOM APIs. Bullet presentation is the current implementation choice.
+`createSecretInput()` keeps the actual value in a controller and renders bullets in a native single-line textarea. Browser and extension writes cannot silently replace that state. No wrapper or Shadow DOM. The goal is avoiding unwanted autofill and password suggestions, not keeping plaintext out of DOM APIs. Bullet presentation is the current implementation choice.
 
 [Live demo and browser comparison](https://secret-input.void.app/) · [Limitations](#boundaries)
 
@@ -17,21 +17,23 @@ Keep autofill out of API keys, tokens, and other non-login secrets.
 pnpm add secret-input
 ```
 
+The textarea examples below target the main branch. The published 0.2.0 package uses a text input.
+
 ## Use
 
-Start with a text input. Initialize the application value through `createSecretInput()` options; this API does not adopt an existing DOM `value` or `defaultValue`.
+Start with a single-row textarea. Initialize the application value through `createSecretInput()` options; this API does not adopt an existing DOM `value` or `defaultValue`.
 
 ```html
 <form>
   <label for="api-key">API key</label>
-  <input id="api-key" name="apiKey" type="text" />
+  <textarea id="api-key" name="apiKey" rows="1"></textarea>
 </form>
 ```
 
 ```ts
 import { createSecretInput } from "secret-input";
 
-const input = document.querySelector<HTMLInputElement>("#api-key")!;
+const input = document.querySelector<HTMLTextAreaElement>("#api-key")!;
 const field = createSecretInput(input, { value: "sk_test_123", required: true });
 
 input.value; // "•••••••••••"
@@ -60,18 +62,19 @@ interface SecretInputOptions {
   customValidity?: string | undefined;
 }
 
-interface SecretInputController {
-  readonly input: HTMLInputElement;
+type Editor = HTMLTextAreaElement | HTMLInputElement;
+interface SecretInputController<T extends Editor = HTMLInputElement> {
+  readonly input: T;
   readonly value: string;
   readonly defaultValue: string;
   readonly revealed: boolean;
   update(options: SecretInputOptions): void;
 }
 
-declare function createSecretInput(
-  input: HTMLInputElement,
+declare function createSecretInput<T extends Editor>(
+  input: T,
   options?: SecretInputOptions,
-): SecretInputController;
+): SecretInputController<T>;
 ```
 
 Use `field.update()` for synchronous patches. Omitted keys retain their settings; explicit `undefined` clears a rule or application error, resets value/defaultValue to an empty string, or resets a boolean to false. A patch updates the value, presentation, and rules together before returning, without emitting input/change events.
@@ -131,9 +134,9 @@ const apiKey = ref("");
 
 Vue accepts an optional string through `v-model` and emits a string for each accepted edit. There is no Vue `value` or `defaultValue` prop. Initialize and reset the field through the model; native form reset keeps its current value. Without a model binding, Vue keeps local editing state. Plain `v-model` preserves spaces. With `v-model.trim`, Vue trims each value sent to the parent, and the field reflects the parent’s value after the update. Pasting `" ab cd "` produces `"ab cd"`. A trailing space typed on its own is also trimmed. The component updates the model immediately, including with `.lazy`. A component ref exposes the native element as `field.input`.
 
-Neither component exposes a `type` prop; both use a text input. Both adapters support `revealed` (default `false`), forward native attributes, and reuse the core controller. React's standard `onInput(event)` remains an observer; Vue's `@input` and `@change` receive native events, not a separate value-first callback. Vue model updates happen on each accepted edit.
+Neither component exposes a `type` prop; both use a single-line textarea. Both adapters support `revealed` (default `false`), forward native attributes, and reuse the core controller. React's standard `onInput(event)` remains an observer; Vue's `@input` and `@change` receive native events, not a separate value-first callback. Vue model updates happen on each accepted edit.
 
-SSR fields are readonly until the controller attaches, then the author's readonly setting takes effect. They remain readonly if JavaScript never loads. This avoids a pre-hydration input window without adding CSS masking, which has triggered Safari password suggestions in the existing comparison.
+SSR fields are readonly until the controller attaches, then the author's readonly setting takes effect. They remain readonly if JavaScript never loads. The server renders only the initial bullets, including when reveal is requested.
 
 For form libraries, connect the component value and callback/model, and pass application errors through `customValidity`. Secret Input does not promise compatibility with integrations that assume a raw native input value or own its custom-validity slot.
 
@@ -202,21 +205,19 @@ Attach the input to its form/root before calling `createSecretInput()`. After mo
 
 Use native password inputs for login passwords. This library is **not a security boundary against same-origin JavaScript**.
 
-**A native password field can make a preceding Secret Input look like a username.** In Chrome 158, a saved login filled an API key field this way even with `autocomplete="off"`. The controller preserved the submitted API key, but the browser still autofilled the field. If the form has a real login username, mark it with `autocomplete="username"` and the login password with `autocomplete="current-password"`. If the settings and login are submitted independently, give them separate forms. For two non-login secrets, initialize both as text inputs. Converting an existing password input to text still triggered the same pairing in Chrome. See the [tested layouts](docs/agents/testing.md#secret-input-before-a-password-field).
-
-If both fields must share a form and their order is flexible, placing the native password before Secret Input in DOM order also avoided the username write in Chrome 158.
+The single-line textarea stayed clear before a native password field in the tested desktop browsers, both in a shared form and outside a form. Existing vanilla callers can still attach the controller to a text input. Browsers can offer a saved login on that input or fill it as the username. Use a textarea when migrating those callers. Firefox can also fill an ordinary SMTP account input independently. A visible single-line textarea for that separate configuration field avoided the write in the tested layout. [Test conditions and results](docs/before-password-gate-results.md).
 
 Secret Input aims to prevent unwanted autofill and credential suggestions and to keep assistive technology from reading the complete concealed secret. Behavior depends on the browser, password manager, screen reader and surrounding form. We document remaining limitations and available workarounds after testing practical mitigations. A verified result applies to the tested combination. See the [acceptance policy](docs/behavior-expectations.md#acceptance-criteria-and-documented-limitations).
 
-| Area              | Limitation                                                                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Password managers | May ignore opt-out hints. Separate secret state protects the application value.                                                            |
-| Accessibility     | Redacted values expose bullets, but text inputs lack native secure-field semantics. Typing echo may announce input.                        |
-| Undo/redo         | Uses controller history. Native menu items may be disabled. Grouping and selection can differ by platform.                                 |
-| IME               | Composition drafts are not shown. Confirmed text is committed once; engines may expose transient plaintext before masks are restored.      |
-| Reveal            | Plaintext becomes available through the DOM, accessibility APIs, selection, and clipboard.                                                 |
-| Validation        | Derived failures use `customError`. Length errors use customizable English defaults; native `tooShort` / `tooLong` flags are not emulated. |
-| Form names        | Ordinary inputs, textareas, and selects may share secret names. Submitters, `dirname`, and custom form elements must use distinct names.   |
+| Area              | Limitation                                                                                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Password managers | May ignore opt-out hints. Separate secret state protects the application value.                                                                                                       |
+| Accessibility     | Redacted values expose bullets, but text inputs lack native secure-field semantics. Typing echo may announce input.                                                                   |
+| Undo/redo         | Uses controller history. Native menu items may be disabled. Grouping and selection can differ by platform.                                                                            |
+| IME               | A textarea keeps the native draft during composition and commits the confirmed text once. New-input speech may announce the candidate.                                                |
+| Reveal            | Plaintext becomes available through the DOM, accessibility APIs, selection, and clipboard.                                                                                            |
+| Validation        | Derived failures use `customError`. Length errors use customizable English defaults; native `tooShort` / `tooLong` flags are not emulated.                                            |
+| Form names        | Ordinary inputs, textareas, and selects may share secret names. On legacy inputs or controls with an author-supplied `dirname`, use distinct names for submitters and custom entries. |
 
 Chrome, Edge, Firefox, and Safari have automated browser tests. Saved-credential autofill, real IMEs, iOS interaction, and assistive technology require manual checks. See the [live comparison](https://secret-input.void.app/) for observed behavior.
 

@@ -32,8 +32,9 @@ export interface SecretInputOptions extends ValidationRules {
   customValidity?: string | undefined;
 }
 
-export interface SecretInputController {
-  readonly input: HTMLInputElement;
+type Editor = HTMLInputElement | HTMLTextAreaElement;
+export interface SecretInputController<T extends Editor = HTMLInputElement> {
+  readonly input: T;
   /** Authoritative secret; input.value is presentation only. */
   readonly value: string;
   readonly defaultValue: string;
@@ -74,11 +75,13 @@ interface HistoryEntry {
   readonly inputType: string;
 }
 
-interface Controller extends SecretInputController {
+interface Controller<T extends Editor = Editor> extends SecretInputController<T> {
   reset(): void;
 }
 
-const controllers = new WeakMap<HTMLInputElement, Controller>();
+const controllers = new WeakMap<Element, Controller>();
+const directionMarkers = new WeakMap<Element, string>();
+const pendingResets = new WeakMap<HTMLFormElement, Event>();
 const installedRoots = new WeakSet<Node>();
 const handledFormEvents = new WeakSet<Event>();
 
@@ -91,7 +94,7 @@ function isForm(target: EventTarget | null): target is HTMLFormElement {
   return element?.localName === "form" && element.namespaceURI === "http://www.w3.org/1999/xhtml";
 }
 
-function installFormHandlers(input: HTMLInputElement): void {
+function installFormHandlers(input: Editor): void {
   for (const root of [input.ownerDocument, input.getRootNode(), input.form]) {
     if (root) {
       installRootHandlers(root);
@@ -141,13 +144,16 @@ function handleFormData(event: Event): void {
 
   handledFormEvents.add(event);
   const byName = new Map<string, (Controller | undefined)[]>();
+  const marked = new Map<string, Controller>();
   for (const element of event.target.elements) {
     const name = element.getAttribute("name");
     if (!name) continue;
     const count = entryCount(element);
     if (!count) continue;
     const group = byName.get(name) ?? [];
-    const controller = controllers.get(element as HTMLInputElement);
+    const controller = controllers.get(element);
+    const marker = directionMarkers.get(element);
+    if (marker && controller) marked.set(marker, controller);
     for (let index = 0; index < count; index++) group.push(controller);
     byName.set(name, group);
   }
@@ -159,14 +165,27 @@ function handleFormData(event: Event): void {
       byName.delete(name);
     }
   }
-  if (!byName.size) return;
+  if (!byName.size && !marked.size) return;
 
   const entries = Array.from(event.formData, ([name, value]) => {
     const controller = byName.get(name)?.shift();
     return [name, controller?.value ?? value] as const;
   });
   for (const name of new Set(event.formData.keys())) event.formData.delete(name);
-  for (const [name, value] of entries) event.formData.append(name, value);
+  for (const [index, [name, value]] of entries.entries()) {
+    if (marked.has(name)) continue;
+    const field = marked.get(entries[index + 1]?.[0] ?? "");
+    event.formData.append(name, field?.input.name === name ? field.value : value);
+  }
+}
+
+function settleReset(form: HTMLFormElement | null): void {
+  if (!form) return;
+  const event = pendingResets.get(form);
+  if (!event || event.eventPhase !== Event.NONE) return;
+  pendingResets.delete(form);
+  if (!event.defaultPrevented)
+    for (const element of form.elements) controllers.get(element)?.reset();
 }
 
 function handleFormReset(event: Event): void {
@@ -176,11 +195,9 @@ function handleFormReset(event: Event): void {
 
   handledFormEvents.add(event);
   const form = event.target;
+  settleReset(form);
+  pendingResets.set(form, event);
   const finishReset = (): void => {
-    if (event.defaultPrevented) {
-      return;
-    }
-
     // Native activation can run microtasks between reset listeners. Wait for
     // dispatch and the browser's own reset before restoring secret state.
     if (event.eventPhase !== Event.NONE) {
@@ -188,20 +205,16 @@ function handleFormReset(event: Event): void {
       return;
     }
 
-    for (const element of form.elements) {
-      if (element.localName === "input") {
-        controllers.get(element as HTMLInputElement)?.reset();
-      }
-    }
+    settleReset(form);
   };
   queueMicrotask(finishReset);
 }
 
-function isDisabled(input: HTMLInputElement): boolean {
+function isDisabled(input: Editor): boolean {
   return input.disabled || input.matches(":disabled");
 }
 
-function setDefaultAttribute(input: HTMLInputElement, name: string, value: string): void {
+function setDefaultAttribute(input: Editor, name: string, value: string): void {
   if (!input.hasAttribute(name)) {
     input.setAttribute(name, value);
   }
@@ -235,7 +248,9 @@ function historyInputType(
   }
 }
 
-function createController(input: HTMLInputElement, options: SecretInputOptions): Controller {
+function createController<T extends Editor>(input: T, options: SecretInputOptions): Controller<T> {
+  const textarea = input.localName === "textarea";
+  let previousMaskStyle = "";
   let composition: Selection | undefined;
   let canceledCompositionRange: Selection | undefined;
   let customValidity = String(options.customValidity ?? "");
@@ -274,6 +289,7 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
 
   function update(options: SecretInputOptions): void {
     validateLengths(options);
+    settleReset(input.form);
     const currentSelection = selection();
     const nextValue = "value" in options ? sanitize(String(options.value ?? "")) : value;
     const nextRevealed = "revealed" in options ? Boolean(options.revealed) : revealed;
@@ -300,27 +316,30 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
     render(valueChanged ? collapsed(getParts().length) : currentSelection);
   }
 
-  input.addEventListener("beforeinput", handleBeforeInput);
-  input.addEventListener("keydown", handleKeyDown);
-  input.addEventListener("keypress", handleKeyPress);
-  input.addEventListener("input", handleNativeInput, true);
-  input.addEventListener("change", handleNativeChange, true);
-  input.addEventListener("copy", preventExport);
-  input.addEventListener("cut", preventExport);
-  input.addEventListener("paste", handlePaste);
-  input.addEventListener("pointerdown", handlePointerDown);
-  input.addEventListener("select", handleSelectionChange);
-  input.addEventListener("selectionchange", handleSelectionChange);
-  input.addEventListener("dragstart", preventExport);
-  input.addEventListener("drop", handleDrop);
-  input.addEventListener("compositionstart", handleCompositionStart);
-  input.addEventListener("compositionend", handleCompositionEnd);
-  input.addEventListener("focus", handleFocus);
-  input.addEventListener("blur", handleBlur);
+  const editor: HTMLElement = input;
+  editor.addEventListener("beforeinput", handleBeforeInput);
+  editor.addEventListener("keydown", handleKeyDown);
+  editor.addEventListener("keypress", handleKeyPress);
+  editor.addEventListener("input", handleNativeInput, true);
+  editor.addEventListener("change", handleNativeChange, true);
+  editor.addEventListener("copy", preventExport);
+  editor.addEventListener("cut", preventExport);
+  editor.addEventListener("paste", handlePaste);
+  editor.addEventListener("pointerdown", handlePointerDown);
+  editor.addEventListener("select", handleSelectionChange);
+  editor.addEventListener("selectionchange", handleSelectionChange);
+  editor.addEventListener("dragstart", preventExport);
+  editor.addEventListener("drop", handleDrop);
+  editor.addEventListener("compositionstart", handleCompositionStart);
+  editor.addEventListener("compositionend", handleCompositionEnd);
+  editor.addEventListener("focus", handleFocus);
+  editor.addEventListener("blur", handleBlur);
 
   render();
 
   function clearPendingInput(): void {
+    if (textarea && composition && !revealed)
+      input.style.setProperty("-webkit-text-security", previousMaskStyle);
     composition = undefined;
     canceledCompositionRange = undefined;
     pendingEdit = undefined;
@@ -364,7 +383,8 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
     getParts();
     displayParts = valueParts;
     const presentation = revealed ? value : MASK.repeat(displayParts.length);
-    if (input.value !== presentation) {
+    const nativeDraft = textarea && composition;
+    if (!nativeDraft && input.value !== presentation) {
       input.value = presentation;
     }
     const message = customValidity || validate(value, rules);
@@ -380,7 +400,7 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
       input.setCustomValidity(message);
     }
 
-    if (selection) {
+    if (selection && !nativeDraft) {
       if (pendingEdit?.appliedSelection) {
         pendingEdit.appliedSelection = {
           start: selection.start,
@@ -527,9 +547,7 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
   }
 
   function finishComposition(range: Selection, text: string): void {
-    composition = undefined;
-    canceledCompositionRange = undefined;
-    pendingEdit = undefined;
+    clearPendingInput();
     if (!text || isDisabled(input) || input.readOnly) {
       render(range);
       return;
@@ -571,6 +589,14 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
     const parts = getParts();
     let insertedText = "";
     switch (inputType) {
+      case "insertLineBreak":
+      case "insertParagraph":
+        if (textarea && !composition && !edit.isComposing) {
+          render(edit);
+          commitChange();
+          input.form?.requestSubmit();
+        }
+        return;
       case "insertCompositionText": {
         composition ??= { start, end, direction: edit.direction ?? "none" };
         // Replacing browser-written drafts can end the engine's composition.
@@ -630,11 +656,11 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
         break;
       case "deleteHardLineBackward":
       case "deleteSoftLineBackward":
-        start = 0;
+        if (start === end) start = 0;
         break;
       case "deleteHardLineForward":
       case "deleteSoftLineForward":
-        end = parts.length;
+        if (start === end) end = parts.length;
         break;
       case "deleteEntireSoftLine":
         start = 0;
@@ -676,6 +702,7 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
   }
 
   function handleBeforeInput(event: InputEvent): void {
+    settleReset(input.form);
     const pending = pendingEdit;
     pendingEdit = undefined;
     if (event.defaultPrevented) {
@@ -685,7 +712,11 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
     }
     // Single-line inputs use this action for Enter/implicit submission.
     // There is no newline to insert, and canceling it can suppress submission.
-    if (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph") {
+    if (ownsNativeDraft(event)) return;
+    if (
+      !textarea &&
+      (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph")
+    ) {
       if (!event.isComposing && !composition) {
         commitChange();
       }
@@ -731,8 +762,31 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
   }
 
   function handleKeyDown(event: KeyboardEvent): void {
+    settleReset(input.form);
     pendingEdit = undefined;
     const key = event.key.toLowerCase();
+    if (
+      textarea &&
+      key === "enter" &&
+      !event.defaultPrevented &&
+      !event.isComposing &&
+      event.keyCode !== 229 &&
+      !composition
+    ) {
+      event.preventDefault();
+      if (
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.shiftKey &&
+        !isDisabled(input) &&
+        !input.readOnly
+      ) {
+        commitChange();
+        input.form?.requestSubmit();
+      }
+      return;
+    }
     if (
       key.startsWith("arrow") ||
       key === "home" ||
@@ -772,6 +826,8 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
     }
 
     event.stopImmediatePropagation();
+    if (ownsNativeDraft(event)) return;
+    if (textarea && composition) clearPendingInput();
     const pending = pendingEdit;
     pendingEdit = undefined;
 
@@ -856,15 +912,39 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
   }
 
   function handleCompositionStart(event: CompositionEvent): void {
+    settleReset(input.form);
     breakHistoryGroup();
     clearPendingInput();
     if (event.defaultPrevented || isDisabled(input) || input.readOnly) return;
+    if (textarea) {
+      composition = selection();
+      if (!revealed) {
+        previousMaskStyle = input.style.getPropertyValue("-webkit-text-security");
+        input.style.setProperty("-webkit-text-security", "disc");
+      }
+      return;
+    }
     event.preventDefault();
     if (event.defaultPrevented) canceledCompositionRange = selection();
     else composition = selection();
   }
 
+  function ownsNativeDraft(event: InputEvent): boolean {
+    return Boolean(
+      textarea &&
+      composition &&
+      ((event.isComposing && event.inputType === "insertText") ||
+        [
+          "insertCompositionText",
+          "deleteCompositionText",
+          "deleteByComposition",
+          "insertFromComposition",
+        ].includes(event.inputType)),
+    );
+  }
+
   function handleCompositionEnd(event: CompositionEvent): void {
+    settleReset(input.form);
     const range = composition ?? canceledCompositionRange;
     if (!range) return;
     finishComposition(range, event.data);
@@ -912,6 +992,7 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
   return {
     input,
     get value() {
+      settleReset(input.form);
       return value;
     },
     get defaultValue() {
@@ -926,15 +1007,32 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
 }
 
 /** Create one controller per input. Repeated creation returns it without reinitializing. */
-export function createSecretInput(
-  input: HTMLInputElement,
+export function createSecretInput<T extends Editor>(
+  input: T,
   options: SecretInputOptions = {},
-): SecretInputController {
+): SecretInputController<T> {
   const existing = controllers.get(input);
-  if (existing) return existing;
+  if (existing) return existing as Controller<T>;
   validateLengths(options);
 
-  input.type = "text";
+  if (input.localName === "textarea") {
+    const field = input as HTMLTextAreaElement;
+    field.rows = 1;
+    field.wrap = "off";
+    setDefaultAttribute(field, "role", "textbox");
+    setDefaultAttribute(field, "aria-multiline", "false");
+    setDefaultAttribute(field, "enterkeyhint", "go");
+    if (!field.style.resize) field.style.resize = "none";
+    if (!field.style.overflowY) field.style.overflowY = "hidden";
+    if (!field.dirName) {
+      field.dirName = "secret-direction-" + crypto.getRandomValues(new Uint32Array(4)).join("-");
+      directionMarkers.set(field, field.dirName);
+    }
+  } else {
+    (input as HTMLInputElement).type = "text";
+    input.style.setProperty("ime-mode", "disabled");
+    input.value = MASK.repeat(2);
+  }
   // These rules belong to the controller and must never validate presentation.
   // Existing native attributes are removed, not adopted as configuration.
   for (const name of ["pattern", "minlength", "maxlength"]) input.removeAttribute(name);
@@ -945,10 +1043,6 @@ export function createSecretInput(
   setDefaultAttribute(input, "autocapitalize", "off");
   setDefaultAttribute(input, "autocorrect", "off");
   setDefaultAttribute(input, "spellcheck", "false");
-  input.style.setProperty("ime-mode", "disabled");
-
-  // Chromium's custom-password primer never remains as the visible value.
-  input.value = MASK.repeat(2);
   const controller = createController(input, options);
   controllers.set(input, controller);
   installFormHandlers(input);

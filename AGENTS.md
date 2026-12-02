@@ -15,8 +15,8 @@
 - Apply standard and known vendor ignore attributes to deter native and third-party autofill.
 - Use explicit English defaults for length errors. validationMessages maps valueMissing/patternMismatch/tooShort/tooLong to strings or synchronous formatters; empty/undefined results and formatter exceptions preserve default errors. Cache native checks, but reevaluate formatters on synchronization. Use the detached input for native patterns and required default wording requested by a formatter.
 - Preserve Unicode strings exactly. Use graphemes only for masked editing; keep native UTF-16 length semantics.
-- SSR emits a text input with initial bullets and readonly until its controller attaches. Restore the author's readonly state after attachment; a failed JS load must leave the pending field uneditable.
-- Retain the current bullet controller provisionally because the existing Safari comparison reports password suggestions with CSS masking. Evaluate it and future implementations against all three acceptance gates; existing tests do not establish universal acceptance. Plaintext DOM storage is permissible only when it does not violate the assistive-technology gate.
+- SSR emits a single-line textarea with initial bullets and readonly until its controller attaches. Restore the author's readonly state after attachment; a failed JS load must leave the pending field uneditable.
+- Use the single-line textarea with controller-managed bullets. Legacy vanilla inputs remain supported and can pair with a following password. Evaluate it and future implementations against all three acceptance gates; existing tests do not establish universal acceptance. Plaintext DOM storage is permissible only when it does not violate the assistive-technology gate.
 - Preserve native styling, accessibility, focus, selection, and form behavior where possible.
 - Keep the controller framework-independent; React and Vue adapters reuse it.
 - Prefer strict, explicit TypeScript, minimal abstractions, and observable-behavior tests in unit tests and real target browsers.

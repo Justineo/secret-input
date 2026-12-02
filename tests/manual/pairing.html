@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Secret Input credential pairing</title>
+  <h1>Credential pairing</h1>
+  <p>
+    Save a disposable login at <a href="/">the same-origin setup page</a> first. Test each field on
+    load, reload, focus, typing, clearing and refocus. Compare with
+    <code>&amp;unowned</code> outside a form.
+  </p>
+  <nav aria-label="Implementations"></nav>
+  <main></main>
+  <p id="state"></p>
+  <script type="module">
+    import { createSecretInput } from "../../src/index.ts";
+    import { initializeTextareaExperiment } from "../../src/textarea-experiment.ts";
+    const variants = ["off", "new-password", "css-input", "css-textarea", "secret", "text-control"];
+    const params = new URLSearchParams(location.search);
+    const kind = params.get("kind") || "secret";
+    for (const variant of variants) {
+      const link = document.createElement("a");
+      const next = new URLSearchParams(params);
+      next.set("kind", variant);
+      link.href = "?" + next;
+      link.textContent = variant;
+      document.querySelector("nav").append(link, " ");
+    }
+    const form = document.createElement(params.has("unowned") ? "div" : "form");
+    form.addEventListener("submit", (event) => event.preventDefault());
+    document.querySelector("main").append(form);
+    function add(field, id, title) {
+      field.name = field.id = id;
+      const label = document.createElement("label");
+      label.htmlFor = id;
+      label.textContent = title;
+      form.append(label, field, document.createElement("br"));
+      return field;
+    }
+    const field = document.createElement(
+      kind === "secret" || kind === "css-textarea" ? "textarea" : "input",
+    );
+    if (field.localName === "input")
+      field.type = kind === "off" || kind === "new-password" ? "password" : "text";
+    else {
+      field.rows = 1;
+      field.wrap = "off";
+    }
+    field.autocomplete = kind === "new-password" ? kind : "off";
+    if (params.has("ordinary")) {
+      const webhook = document.createElement("input");
+      webhook.autocomplete = "off";
+      add(webhook, "webhook_url", "Webhook URL");
+      webhook.removeAttribute("name");
+    }
+    add(field, "api_key", params.has("ordinary") ? "Signing secret" : "API key");
+    if (params.has("ordinary")) field.removeAttribute("name");
+    const password = document.createElement("input");
+    password.type = "password";
+    password.autocomplete = "current-password";
+    if (!params.has("alone") && !params.has("ordinary"))
+      add(password, "current_password", "Confirm account password");
+    if (kind.startsWith("css-") || kind === "secret") {
+      field.setAttribute("autocapitalize", "off");
+      field.setAttribute("autocorrect", "off");
+      field.spellcheck = false;
+    }
+    if (kind === "css-textarea") {
+      const status = document.createElement("p");
+      form.append(status);
+      initializeTextareaExperiment(field, status);
+    } else if (kind === "css-input") {
+      field.style.setProperty("-webkit-text-security", "disc");
+      field.style.setProperty("ime-mode", "disabled");
+      field.addEventListener("compositionstart", (event) => event.preventDefault());
+    }
+    const state = document.querySelector("#state");
+    const control =
+      kind === "secret"
+        ? createSecretInput(field, { value: params.has("prefill") ? "sample-key" : "" })
+        : null;
+    if (control) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Show secret";
+      button.onclick = () => {
+        control.update({ revealed: !control.revealed });
+        button.textContent = control.revealed ? "Hide secret" : "Show secret";
+      };
+      form.append(button);
+    }
+    let keyEvents = 0;
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.isTrusted && event.target === field) keyEvents++;
+      },
+      true,
+    );
+    function report() {
+      const text =
+        "Field state: " +
+        (field.value ? "nonempty" : "empty") +
+        (field.matches(":autofill") ? " autofill" : "") +
+        (control ? " / stored length " + control.value.length : "") +
+        " / key events " +
+        keyEvents +
+        " / focus " +
+        (document.activeElement?.id || "none");
+      if (state.textContent !== text) state.textContent = text;
+    }
+    report();
+    setInterval(report, 100);
+  </script>
+</html>

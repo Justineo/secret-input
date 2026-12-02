@@ -163,7 +163,7 @@
 
 .table-wrap table {
   width: 100%;
-  min-width: 74rem;
+  min-width: 72rem;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 0.875rem;
@@ -248,8 +248,7 @@
   object-fit: contain;
 }
 
-.browser-caveat,
-.browser-unverified {
+.browser-caveat {
   position: relative;
   display: inline-flex;
 }
@@ -265,22 +264,9 @@
   background: var(--focus);
   box-shadow: 0 0 0 1.5px var(--background);
 }
-.unverified-mark,
-.browser-unverified::after {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-.browser-unverified::after {
-  content: "?";
-  position: absolute;
-  right: -2px;
-  bottom: -3px;
-  line-height: 1;
-  background: var(--background);
-}
-.browser-icon[data-support="unverified"] {
-  opacity: 0.45;
+.browser-icon[data-support="inapplicable"] {
+  filter: grayscale(1);
+  opacity: 0.25;
 }
 
 .browser-icon[data-support="unsupported"] {
@@ -342,7 +328,7 @@
     --behavior-column-width: clamp(8rem, 40vw, 10rem);
   }
   .table-wrap table {
-    min-width: 64rem;
+    min-width: 56rem;
   }
   .table-wrap :is(th, td):first-child {
     width: var(--behavior-column-width);

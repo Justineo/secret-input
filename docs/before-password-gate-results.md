@@ -1,6 +1,25 @@
-# JS-masked textarea before a password field
+# Secret Input before a password field
 
 On December 2, 2026, all four tested macOS browsers offered a saved login on the input controls and left the JS-masked textarea secret clear. Firefox also filled an ordinary SMTP username input independently of the secret. The revised two-field SMTP fixture uses an always-visible single-line textarea for that account and a separately masked textarea for the secret. Both stayed empty through reload and neither offered a saved account. The earlier input-based SMTP layout remains available as a control. The [current fixture results](#revised-two-field-smtp-fixture) apply to the prototype. Mobile and production integration remain unverified.
+
+## Current package and compatibility table
+
+The React and Vue components and their server output use a single-row textarea. Vanilla callers choose the host element. The legacy text input remains a useful positive control. The website has one Secret Input column for the textarea.
+
+The first two rows use a Webhook URL followed by a Signing secret. Automatic fill is checked on load and reload; suggestions are checked on interaction. The following-password row instead places the secret immediately before an account password inside a form and outside any form. A standalone field of the same kind controls for its own credential behavior. The [matrix fixture](../tests/manual/pairing.html) accepts `kind` plus `ordinary`, `unowned` or `alone`; the default layout is the shared form.
+
+| Host before a native password | Chrome 158.0.8127.88          | Edge 158.0.4370.45            | Firefox 161.0                     | Safari 27.0 (21625.1.29.18.28) |
+| ----------------------------- | ----------------------------- | ----------------------------- | --------------------------------- | ------------------------------ |
+| Ordinary text input           | Saved username on interaction | Saved username on interaction | Saved username on load and reload | Saved-account menu             |
+| CSS-masked text input         | Saved username on interaction | Saved username on interaction | Saved username on load and reload | Strong-password offer          |
+| CSS-masked textarea           | Clear                         | Clear                         | Clear                             | Clear                          |
+| Secret Input textarea         | Clear                         | Clear                         | Clear                             | Clear                          |
+
+Here **clear** means the secret remained empty on load and reload and offered no credentials on focus, typing, clearing or refocus. Both paired layouts gave the same result. Native password fields with `off` and `new-password` were tested with and without the following password. Username classification does not apply to these password fields. Their own credential behavior appears in the ordinary-layout rows.
+
+For the Safari rerun, the regular browser showed the saved disposable account on both text-input controls. A modal authentication sheet can intercept the keyboard while the DOM still reports field focus. The uninterrupted observations used a real keyboard event received by the field, a typed character, and a clear operation. A locked or obstructed focus attempt was excluded. No saved password had to be revealed. The preceding CSS input received a strong-password suggestion in the paired layouts and none in the standalone layout.
+
+In all four desktop browsers, concealed copy and cut preserved the clipboard sentinel and the selected secret. After Show, copy returned the disposable secret and cut removed the selection. Keyboard undo and redo worked. The native Edit menu did not traverse controller history; Safari disabled both items in the editing probe. macOS VoiceOver read the stored value as bullets on refocus and a current-line request, read the disposable plaintext after Show, then returned to bullets after Hide. The accessibility value was inspected separately. Apple Simplified Pinyin committed one selected character in the textarea in each browser. In Safari, a separate native textarea provided the same positive control; multiline paste and Enter submitted the expected single-line value once.
 
 ## Test conditions
 
@@ -122,4 +141,4 @@ The fixture used in the December 2 saved-credential and VoiceOver measurements h
 
 The desktop investigation is complete for the tested layouts. Two limits matter to integrators. An application that keeps an ordinary SMTP username input can still see Firefox fill that neighboring field. Where the application owns the markup, the tested two-textarea layout avoids that fill. During Pinyin input, the keyboard or screen reader can expose the new draft or candidate. The previously committed secret stayed masked on refocus. Preserving composition and documenting that feedback is acceptable for this prototype.
 
-The results apply to the listed desktop builds and their built-in password managers. iOS Safari, Android/Gboard, Windows, third-party password-manager extensions, and screen readers other than macOS VoiceOver remain unverified. The page exercises its standalone textarea prototype. Production core, adapter and SSR behavior on a textarea remain unverified.
+The results apply to the listed desktop builds and their built-in password managers. iOS Safari, Android/Gboard, Windows, third-party password-manager extensions, and screen readers other than macOS VoiceOver remain unverified. The preceding sections document the prototype. The current fixture attaches the package controller directly.

@@ -27,9 +27,9 @@ describe("React SecretInput", () => {
   });
 
   it("bridges controlled values and keeps the native input surface", async () => {
-    const inputRef = createRef<HTMLInputElement>();
+    const inputRef = createRef<HTMLTextAreaElement>();
     const presentedValues: string[] = [];
-    const onInput = vi.fn((event: InputEvent<HTMLInputElement>) => {
+    const onInput = vi.fn((event: InputEvent<HTMLTextAreaElement>) => {
       presentedValues.push(event.currentTarget.value);
     });
 
@@ -55,10 +55,10 @@ describe("React SecretInput", () => {
     });
 
     const input = inputRef.current;
-    expect(input).toBeInstanceOf(HTMLInputElement);
+    expect(input).toBeInstanceOf(HTMLTextAreaElement);
     expect(input?.className).toBe("field");
     expect(input?.name).toBe("token");
-    expect(input?.type).toBe("text");
+    expect(input?.localName).toBe("textarea");
     expect(input?.autocomplete).toBe("off");
     expect(input?.getAttribute("autocapitalize")).toBe("words");
     expect(input?.getAttribute("autocorrect")).toBe("on");
@@ -93,12 +93,12 @@ describe("React SecretInput", () => {
       root.render(createElement(SecretInput, { defaultValue: "visible", revealed: true }));
     });
 
-    expect(container.querySelector("input")?.value).toBe("visible");
+    expect(container.querySelector("textarea")?.value).toBe("visible");
   });
 
   it("server-renders the initial masked presentation and discards pre-hydration values", async () => {
     const value = "a👩‍💻e\u0301";
-    const ref = createRef<HTMLInputElement>();
+    const ref = createRef<HTMLTextAreaElement>();
     const element = createElement(SecretInput, {
       ref,
       value,
@@ -110,13 +110,13 @@ describe("React SecretInput", () => {
     const serverContainer = document.createElement("div");
     serverContainer.innerHTML = markup;
     document.body.append(serverContainer);
-    const input = serverContainer.querySelector("input")!;
+    const input = serverContainer.querySelector("textarea")!;
 
-    expect(input.type).toBe("text");
+    expect(input.localName).toBe("textarea");
     expect(input.autocomplete).toBe("off");
     expect(input.getAttribute("autocapitalize")).toBe("off");
     expect(input.hasAttribute("data-1p-ignore")).toBe(true);
-    expect(input.getAttribute("value")).toBe("•••");
+    expect(input.defaultValue).toBe("•••");
     expect(markup).not.toContain(value);
     expect(markup).not.toContain("Server error");
     expect(markup).not.toContain("Minimum length message");
@@ -140,13 +140,13 @@ describe("React SecretInput", () => {
     serverContainer.innerHTML = renderToString(element);
     document.body.append(serverContainer);
 
-    expect(serverContainer.querySelector("input")?.value).toBe("•••••••");
+    expect(serverContainer.querySelector("textarea")?.value).toBe("•••••••");
     expect(serverContainer.innerHTML).not.toContain(value);
 
     const hydratedRoot = hydrateRoot(serverContainer, element);
     await act(async () => {});
 
-    expect(serverContainer.querySelector("input")?.value).toBe(value);
+    expect(serverContainer.querySelector("textarea")?.value).toBe(value);
     await act(async () => hydratedRoot.unmount());
   });
 
@@ -158,12 +158,12 @@ describe("React SecretInput", () => {
       const serverContainer = document.createElement("div");
       serverContainer.innerHTML = renderToString(render(readOnly));
       document.body.append(serverContainer);
-      const input = serverContainer.querySelector("input")!;
+      const input = serverContainer.querySelector("textarea")!;
       expect(input.readOnly).toBe(true);
-      expect(input.type).toBe("text");
+      expect(input.localName).toBe("textarea");
       const hydratedRoot = hydrateRoot(serverContainer, render(readOnly));
       await act(async () => {});
-      expect(serverContainer.querySelector("input")).toBe(input);
+      expect(serverContainer.querySelector("textarea")).toBe(input);
       expect(input.readOnly).toBe(readOnly);
       await act(async () => hydratedRoot.render(render(!readOnly)));
       expect(input.readOnly).toBe(!readOnly);
@@ -181,7 +181,7 @@ describe("React SecretInput", () => {
     }
 
     await act(async () => root.render(createElement(Fixture)));
-    const input = container.querySelector("input")!;
+    const input = container.querySelector("textarea")!;
 
     await act(async () => insertText(input, "!"));
     expect(input.value).toBe("••••••");
@@ -197,7 +197,7 @@ describe("React SecretInput", () => {
       root.render(createElement(SecretInput, { onChange, onInput, value: "kept" }));
     });
 
-    const input = container.querySelector("input")!;
+    const input = container.querySelector("textarea")!;
     input.value = "browser-filled";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
 
@@ -219,7 +219,7 @@ describe("React SecretInput", () => {
       );
     });
 
-    const input = container.querySelector("input")!;
+    const input = container.querySelector("textarea")!;
     input.focus();
     await act(async () => insertText(input, "!"));
 
@@ -230,7 +230,7 @@ describe("React SecretInput", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
   it("preserves a composition while synchronizing an unchanged controlled value", async () => {
-    const ref = createRef<HTMLInputElement>();
+    const ref = createRef<HTMLTextAreaElement>();
     await act(async () =>
       root.render(createElement(SecretInput, { ref, value: "ab", onChange: () => {} })),
     );
@@ -253,7 +253,7 @@ describe("React SecretInput", () => {
     expect(createSecretInput(input).value).toBe("ab");
   });
   it("keeps redo through controlled renders and discards it on a new branch", async () => {
-    const ref = createRef<HTMLInputElement>();
+    const ref = createRef<HTMLTextAreaElement>();
     function Fixture() {
       const [value, setValue] = useState("base");
       return createElement(SecretInput, {
@@ -277,7 +277,7 @@ describe("React SecretInput", () => {
     expect(createSecretInput(input).value).toBe("base");
   });
   it("preserves controlled state on reset and lets the parent reset it", async () => {
-    const inputRef = createRef<HTMLInputElement>();
+    const inputRef = createRef<HTMLTextAreaElement>();
     const change = vi.fn();
     function Fixture() {
       const [value, setValue] = useState("base");
@@ -311,7 +311,7 @@ describe("React SecretInput", () => {
   });
 
   it("updates an uncontrolled reset default without replacing the current edit", async () => {
-    const inputRef = createRef<HTMLInputElement>();
+    const inputRef = createRef<HTMLTextAreaElement>();
     const onChange = vi.fn();
     const render = (defaultValue: string) =>
       root.render(
@@ -333,7 +333,7 @@ describe("React SecretInput", () => {
   });
 
   it("keeps selection and history when unrelated props and callback refs change", async () => {
-    const inputRef = createRef<HTMLInputElement>();
+    const inputRef = createRef<HTMLTextAreaElement>();
     const cleanup = vi.fn();
     function Fixture({ className }: { className: string }) {
       const [value, setValue] = useState("base");
@@ -387,7 +387,7 @@ describe("React SecretInput", () => {
         await act(async () => root.render(createElement(Fixture, props)));
       };
       await render({ customValidity: "Server error", pattern: "[A-Z]+" });
-      const input = container.querySelector("input")!;
+      const input = container.querySelector("textarea")!;
       expect(input.validationMessage).toBe("Server error");
       expect(input.hasAttribute("customvalidity")).toBe(false);
       await act(async () => insertText(input, "C"));
@@ -395,7 +395,7 @@ describe("React SecretInput", () => {
       expect(input.validationMessage).toBe("Server error");
       input.setSelectionRange(0, 1, "backward");
       await render({ customValidity: "Server error", pattern: "[A-Z]+", className: "changed" });
-      expect(container.querySelector("input")).toBe(input);
+      expect(container.querySelector("textarea")).toBe(input);
       expect(input.validationMessage).toBe("Server error");
       expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([
         0,
@@ -429,14 +429,14 @@ describe("React SecretInput", () => {
       );
     };
     await render(messages);
-    const input = container.querySelector("input")!;
+    const input = container.querySelector("textarea")!;
     expect(input.validationMessage).toBe("First: 5/6");
     expect(input.hasAttribute("validationmessages")).toBe(false);
     input.setSelectionRange(0, 1, "backward");
     label = "Second";
     await render(messages);
     expect(input.validationMessage).toBe("Second: 5/6");
-    expect(container.querySelector("input")).toBe(input);
+    expect(container.querySelector("textarea")).toBe(input);
     expect(input.selectionDirection).toBe("backward");
     await render();
     expect(input.validationMessage).toBe("The value is too short.");
@@ -457,7 +457,7 @@ describe("React SecretInput", () => {
       });
     }
     await act(async () => root.render(createElement(Fixture)));
-    const input = container.querySelector("input")!;
+    const input = container.querySelector("textarea")!;
     await act(async () => insertText(input, "C"));
     expect(createSecretInput(input).value).toBe("ABC");
     expect(input.validationMessage).not.toBe("Server error");
