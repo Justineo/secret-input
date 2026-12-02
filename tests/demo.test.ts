@@ -204,12 +204,12 @@ describe("demo initialization", () => {
   it("exposes comparison details to focus and click and can reset with blocked storage", async () => {
     localStorage.setItem(storageKey, "true");
     await import("../src/demo.ts");
-    // Module evaluation can settle before the startup render finishes.
+    // The saved demo and the compatibility table load independently.
     await vi.waitFor(() => {
       expect(element("#demo-root").getAttribute("aria-busy")).toBe("false");
+      expect(document.querySelectorAll("#support-matrix tr")).toHaveLength(8);
     });
     expect(document.querySelector("#setup-username")).toBeNull();
-    expect(document.querySelectorAll("#support-matrix tr")).toHaveLength(8);
     expect(document.querySelectorAll(".comparison-case")).toHaveLength(5);
     const candidate = element<HTMLTextAreaElement>("#textarea-signing-secret");
     expect(candidate.getAttribute("rows")).toBe("1");
