@@ -115,60 +115,82 @@ field.value; // 'sk_test_123'</code></pre>
             </div>
           </template>
         </section>
-        <section id="credential-layouts" class="layout-results" aria-labelledby="layouts-title">
-          <h2 id="layouts-title" class="section-title">When a password field follows a secret</h2>
-          <p class="caption">
-            Tested December 2, 2026 on macOS 26.6.2 with a saved login and each browser’s built-in
-            password manager. Results held both inside a shared form and outside a form.
-          </p>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Browser</th>
-                <th scope="col">Secret Input 0.2.0</th>
-                <th scope="col">JS-masked textarea prototype</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">Chrome 158 and Edge 158</th>
-                <td>
-                  Marked for autofill on load. Clicking filled the saved username and offered the
-                  account.
-                </td>
-                <td rowspan="3">
-                  Secret stayed empty on load and refresh. No credential menu on focus, typing,
-                  clearing or refocus in all four browsers.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Firefox 161</th>
-                <td>
-                  Filled the saved username on load and refresh. Offered the account on focus.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Safari 27</th>
-                <td>Offered the account on focus. No automatic write observed.</td>
-              </tr>
-            </tbody>
-          </table>
-          <p class="caption">
-            In mail-server settings, Firefox also filled an ordinary SMTP username field with the
-            website login, even with autocomplete off. Both fields stayed empty when the prototype
-            used a visible single-line textarea for the account and a masked one for the secret.
-          </p>
-          <p class="caption">
-            On all four browsers, the accessibility value and VoiceOver returned bullets when the
-            concealed textarea was refocused, including after Show and Hide. Pinyin candidates can
-            still be announced during entry. iOS Safari, Android/Gboard and third-party password
-            managers remain unverified.
+        <details id="credential-layouts" class="compatibility">
+          <summary id="compatibility-title" class="section-title">Compatibility</summary>
+          <noscript
+            ><p class="caption">
+              Enable JavaScript for the interactive matrix, or read the linked test report.
+            </p></noscript
+          >
+          <span id="compatibility-legend" class="legend">
+            <span>
+              <img class="browser-icon" data-support="supported" width="18" height="18" alt="" />
+              Supported
+            </span>
+            <span>
+              <span class="browser-caveat" aria-hidden="true">
+                <img class="browser-icon" data-support="caveats" width="18" height="18" alt="" />
+              </span>
+              With caveats
+            </span>
+            <span>
+              <img class="browser-icon" data-support="unsupported" width="18" height="18" alt="" />
+              Unsupported
+            </span>
+            <span><span class="unverified-mark" aria-hidden="true">?</span> Unverified</span>
+          </span>
+
+          <div
+            class="table-wrap"
+            tabindex="-1"
+            role="region"
+            aria-labelledby="compatibility-title"
+            data-density="compact"
+            data-sticky-first="true"
+            data-variant="comparison"
+          >
+            <table
+              aria-label="Browser support by implementation and behavior"
+              aria-describedby="compatibility-legend compatibility-keyboard-note assistive-technology-note password-recognition-note"
+            >
+              <thead>
+                <tr>
+                  <th scope="col">Behavior</th>
+                  <th scope="col">Autocomplete off</th>
+                  <th scope="col">New-password</th>
+                  <th scope="col">CSS masking</th>
+                  <th scope="col">Textarea + CSS</th>
+                  <th scope="col" data-recommended="true">Secret Input 0.2.0</th>
+                  <th scope="col">JS-masked textarea (prototype)</th>
+                </tr>
+              </thead>
+              <tbody id="support-matrix"></tbody>
+            </table>
+          </div>
+          <div id="support-detail" class="support-detail caption" role="status" aria-atomic="true">
+            <p>Select a browser for details.</p>
+          </div>
+          <p class="caption compatibility-note">
+            Password-field pairing was tested on macOS 26.6.2 in Chrome 158, Edge 158, Firefox 161
+            and Safari 27, in a shared form and outside a form. Mobile browsers and third-party
+            password managers remain unverified.
             <a
               href="https://github.com/Justineo/secret-input/blob/main/docs/before-password-gate-results.md"
               >Test results and settings</a
+            >.
+            <span id="compatibility-keyboard-note"
+              >Use arrow keys to move between browser results.</span
             >
+            <br />
+            <small id="assistive-technology-note"
+              >* Assistive technology tested with VoiceOver.</small
+            >
+            <br />
+            <small id="password-recognition-note">
+              † Field recognition only. Actual-value concealment is assessed separately.
+            </small>
           </p>
-        </section>
+        </details>
       </main>
       <footer class="site-footer">
         <a href="https://github.com/Justineo">@Justineo</a><span aria-hidden="true">·</span

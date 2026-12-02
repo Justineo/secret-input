@@ -63,6 +63,27 @@ describe("demo initialization", () => {
     expect(element<HTMLButtonElement>("#continue-setup").disabled).toBe(false);
   });
 
+  it("opens the linked compatibility matrix before setup and keeps the pairing evidence distinct", async () => {
+    history.replaceState(null, "", "/#credential-layouts");
+    await import("../src/demo.ts");
+    const table = element<HTMLDetailsElement>("#credential-layouts");
+    expect(table.open).toBe(true);
+    table.dispatchEvent(new Event("toggle"));
+    await vi.dynamicImportSettled();
+    const row = [...table.querySelectorAll("tbody tr")].find((row) =>
+      row.querySelector("th")?.textContent.includes("following password"),
+    )!;
+    const status = (cell: number) =>
+      [...row.querySelectorAll(`td:nth-of-type(${cell}) button`)].map(
+        (button) => button.getAttribute("aria-label")?.split(": ")[1],
+      );
+    expect(status(4)).toEqual(Array(4).fill("Unverified"));
+    expect(status(5)).toEqual(Array(4).fill("Unsupported"));
+    expect(status(6)).toEqual(Array(4).fill("Supported"));
+    expect(element("#setup-username")).toBeTruthy();
+    expect(document.querySelector("#masked-signing-secret")).toBeNull();
+  });
+
   it("keeps setup values and explains a blocked storage write without submitting credentials", async () => {
     vi.spyOn(localStorage, "setItem").mockImplementation(() => {
       throw new DOMException("Blocked", "SecurityError");
@@ -165,7 +186,7 @@ describe("demo initialization", () => {
       expect(element("#demo-root").getAttribute("aria-busy")).toBe("false");
     });
     expect(document.querySelector("#setup-username")).toBeNull();
-    expect(document.querySelectorAll("#support-matrix tr")).toHaveLength(7);
+    expect(document.querySelectorAll("#support-matrix tr")).toHaveLength(8);
     expect(document.querySelectorAll(".comparison-case")).toHaveLength(5);
     const candidate = element<HTMLTextAreaElement>("#textarea-signing-secret");
     expect(candidate.getAttribute("rows")).toBe("1");

@@ -37,6 +37,8 @@ In the default case Chrome identified `api_key` as the username, marked both fie
 
 The layout fixture isolates the element type. The dedicated [before-password gate fixture](../../tests/manual/before-password.html) adds a JS-masked textarea and checks same-form, unowned and SMTP layouts. For the Firefox SMTP positive control, use `?case=textarea-smtp&username=input`. Then open `?case=textarea-smtp` to test the visible single-line account textarea alongside the masked secret. Measure both fields on load and reload before interacting. Verify focus menus in browser UI and record actual screen-reader speech separately from accessibility values. See the [desktop results and coverage limits](../before-password-gate-results.md).
 
+The website has one Compatibility table. Opening it on the setup screen or following `#credential-layouts` shows the same matrix as the completed demo without inserting comparison fields or writing the setup flag. Keep the following-password layout as a behavior row. The JS-masked textarea prototype has its own column beside the released controller. A question mark denotes an unverified combination.
+
 ### Controller and adapter regressions
 
 Prefer public, observable behavior:
