@@ -174,12 +174,13 @@ field.value; // 'sk_test_123'</code></pre>
           </div>
           <p class="caption compatibility-note">
             The autofill and suggestion rows use the Webhook URL and Signing secret form. The
-            pairing row checks whether a following password makes a non-password field a target for
-            saved logins or password generation. Pairing was tested on macOS 26.6.2 in Chrome 158,
-            Edge 158, Firefox 161 and Safari 27, in a shared form and outside a form. Mobile
-            browsers and third-party password managers remain unverified. Firefox 161 can still fill
-            a separate SMTP username input with a saved site login. Using a visible single-line
-            textarea for that account kept both configuration fields clear.
+            pairing row compares the secret field alone and immediately before a password field.
+            Supported means the following field added no autofill or credential suggestions. Pairing
+            was tested on macOS 26.6.2 in Chrome 158, Edge 158, Firefox 161 and Safari 27, in a
+            shared form and outside a form. Mobile browsers and third-party password managers remain
+            unverified. Firefox 161 can still fill a separate SMTP username input with a saved site
+            login. Using a visible single-line textarea for that account kept both configuration
+            fields clear.
             <a
               href="https://github.com/Justineo/secret-input/blob/main/docs/before-password-gate-results.md"
               >Test results and settings</a

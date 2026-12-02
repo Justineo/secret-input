@@ -8,14 +8,16 @@ The React and Vue components and their server output use a single-row textarea. 
 
 The first two rows use a Webhook URL followed by a Signing secret. Automatic fill is checked on load and reload; suggestions are checked on interaction. The following-password row instead places the secret immediately before an account password inside a form and outside any form. A standalone field of the same kind controls for its own credential behavior. The [matrix fixture](../tests/manual/pairing.html) accepts `kind` plus `ordinary`, `unowned` or `alone`; the default layout is the shared form.
 
-| Host before a native password | Chrome 158.0.8127.88          | Edge 158.0.4370.45            | Firefox 161.0                     | Safari 27.0 (21625.1.29.18.28) |
-| ----------------------------- | ----------------------------- | ----------------------------- | --------------------------------- | ------------------------------ |
-| Ordinary text input           | Saved username on interaction | Saved username on interaction | Saved username on load and reload | Saved-account menu             |
-| CSS-masked text input         | Saved username on interaction | Saved username on interaction | Saved username on load and reload | Strong-password offer          |
-| CSS-masked textarea           | Clear                         | Clear                         | Clear                             | Clear                          |
-| Secret Input textarea         | Clear                         | Clear                         | Clear                             | Clear                          |
+| Host before a native password  | Chrome 158.0.8127.88             | Edge 158.0.4370.45               | Firefox 161.0                           | Safari 27.0 (21625.1.29.18.28)                       |
+| ------------------------------ | -------------------------------- | -------------------------------- | --------------------------------------- | ---------------------------------------------------- |
+| Ordinary text input            | Saved username on interaction    | Saved username on interaction    | Saved username on load and reload       | Saved-account menu                                   |
+| Password input, `off`          | Same saved-account menu as alone | Same saved-account menu as alone | Same saved-password fill as alone       | Strong-password offer only with a following password |
+| Password input, `new-password` | Same saved-account menu as alone | Same saved-account menu as alone | Same login and generation menu as alone | Strong-password offer only with a following password |
+| CSS-masked text input          | Saved username on interaction    | Saved username on interaction    | Saved username on load and reload       | Strong-password offer                                |
+| CSS-masked textarea            | Clear                            | Clear                            | Clear                                   | Clear                                                |
+| Secret Input textarea          | Clear                            | Clear                            | Clear                                   | Clear                                                |
 
-Here **clear** means the secret remained empty on load and reload and offered no credentials on focus, typing, clearing or refocus. Both paired layouts gave the same result. Native password fields with `off` and `new-password` were tested with and without the following password. Username classification does not apply to these password fields. Their own credential behavior appears in the ordinary-layout rows.
+Here **clear** means the secret remained empty on load and reload and offered no credentials on focus, typing, clearing or refocus. Both paired layouts gave the same result. The pairing grade compares the first field with its standalone control. A saved-login menu or automatic fill that also occurred on the standalone field does not count as an effect of the following field. The ordinary-layout rows assess automatic fill and suggestion UI separately.
 
 For the Safari rerun, the regular browser showed the saved disposable account on both text-input controls. A modal authentication sheet can intercept the keyboard while the DOM still reports field focus. The uninterrupted observations used a real keyboard event received by the field, a typed character, and a clear operation. A locked or obstructed focus attempt was excluded. No saved password had to be revealed. The preceding CSS input received a strong-password suggestion in the paired layouts and none in the standalone layout.
 

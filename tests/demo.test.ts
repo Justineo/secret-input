@@ -93,12 +93,14 @@ describe("demo initialization", () => {
     expect(status("Avoids pairing with a following password", 3)).toEqual(
       Array(4).fill("Unsupported"),
     );
-    const pairing = [...table.querySelectorAll("tbody tr")].find(
-      (row) => row.querySelector("th")?.textContent === "Avoids pairing with a following password",
-    )!;
-    expect([...pairing.querySelectorAll("td")].slice(0, 2).map((cell) => cell.textContent)).toEqual(
-      ["Native password field", "Native password field"],
-    );
+    for (const column of [1, 2]) {
+      expect(status("Avoids pairing with a following password", column)).toEqual([
+        "Supported",
+        "Supported",
+        "Supported",
+        "Unsupported",
+      ]);
+    }
     expect(table.querySelectorAll("#compatibility-legend > span")).toHaveLength(3);
     expect(status("No automatic autofill", 5)).toEqual(Array(4).fill("Supported"));
     expect(element("#setup-username")).toBeTruthy();
@@ -262,7 +264,7 @@ describe("demo initialization", () => {
       "Secret field shows password suggestions on focus.",
     );
     press("ArrowDown");
-    expect(document.activeElement).toBe(button(4, 2, 1));
+    expect(document.activeElement).toBe(button(3, 2, 1));
     press("ArrowUp");
     expect(document.activeElement).toBe(button(2, 2, 1));
     press("ArrowLeft");
