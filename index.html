@@ -178,9 +178,9 @@ field.value; // 'sk_test_123'</code></pre>
             Supported means the following field added no autofill or credential suggestions. Pairing
             was tested on macOS 26.6.2 in Chrome 158, Edge 158, Firefox 161 and Safari 27, in a
             shared form and outside a form. Mobile browsers and third-party password managers remain
-            unverified. Firefox 161 can still fill a separate SMTP username input with a saved site
-            login. Using a visible single-line textarea for that account kept both configuration
-            fields clear.
+            unverified. Firefox 161 can fill a separate username input with a saved site login even
+            without a password input. Using a visible single-line textarea with the same username
+            label and name kept both fields clear.
             <a
               href="https://github.com/Justineo/secret-input/blob/main/docs/before-password-gate-results.md"
               >Test results and settings</a

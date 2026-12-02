@@ -1,6 +1,6 @@
 # Secret Input before a password field
 
-On December 2, 2026, all four tested macOS browsers offered a saved login on the input controls and left the JS-masked textarea secret clear. Firefox also filled an ordinary SMTP username input independently of the secret. The revised two-field SMTP fixture uses an always-visible single-line textarea for that account and a separately masked textarea for the secret. Both stayed empty through reload and neither offered a saved account. The earlier input-based SMTP layout remains available as a control. The [package results](#current-package-and-compatibility-table) cover the desktop integration. The [earlier fixture results](#revised-two-field-smtp-fixture) document the prototype. Mobile remains unverified.
+On December 2, 2026, all four tested macOS browsers offered a saved login on the input controls and left the JS-masked textarea secret clear. Firefox also filled an ordinary service username input independently of the secret. The revised two-field account fixture uses an always-visible single-line textarea for that account and a separately masked textarea for the secret. Both stayed empty through reload and neither offered a saved account. The earlier input-based configuration layout remains available as a control. The [package results](#current-package-and-compatibility-table) cover the desktop integration. The [earlier fixture results](#revised-two-field-account-fixture) document the prototype. Mobile remains unverified.
 
 ## Current package and compatibility table
 
@@ -29,22 +29,22 @@ Tested [the manual fixture](../tests/manual/before-password.html) on macOS 26.6.
 
 For each of the five cases, checks covered initial load, reload, secret focus, typing, clearing, neighbor focus, and secret refocus. The suggestion check used native browser popup accessibility or Firefox's open popup and login rows. The input controls demonstrated that those probes could see the saved account. OS screen capture was unavailable. Headless Firefox and Safari's separate WebDriver credential session were excluded from the autofill conclusions.
 
-## Initial gates 1 and 2 with an ordinary SMTP username input
+## Initial gates 1 and 2 with an ordinary service username input
 
-The two input columns describe the **secret** on the positive controls. In each textarea column, **clear** means the secret stayed empty on load and reload, its unexpected-write count stayed at zero, and no saved-account or password-generation menu was observed on that field across the focus sequence. The SMTP column also reports the neighboring configuration username.
+The two input columns describe the **secret** on the positive controls. In each textarea column, **clear** means the secret stayed empty on load and reload, its unexpected-write count stayed at zero, and no saved-account or password-generation menu was observed on that field across the focus sequence. The configuration column also reports the neighboring configuration username.
 
-| Browser                        | `input-same-form`                                                      | `input-unowned` | `textarea-same-form` | `textarea-unowned` | `textarea-smtp`                                                 |
+| Browser                        | `input-same-form`                                                      | `input-unowned` | `textarea-same-form` | `textarea-unowned` | `textarea-account`                                              |
 | ------------------------------ | ---------------------------------------------------------------------- | --------------- | -------------------- | ------------------ | --------------------------------------------------------------- |
 | Chrome 158.0.8127.88           | Autofill marked, then write on click; account menu                     | Same            | Clear                | Clear              | Clear, username empty                                           |
 | Edge 158.0.4370.45             | Autofill marked, then write on click; account menu                     | Same            | Clear                | Clear              | Clear, username empty                                           |
 | Firefox 161.0                  | One write on load and reload; account menu                             | Same            | Clear                | Clear              | Secret clear; **saved site username filled on load and reload** |
 | Safari 27.0 (21625.1.29.18.28) | Saved account and AutoFill control; no automatic secret write observed | Same            | Clear                | Clear              | Clear, username empty                                           |
 
-The neighboring `autocomplete="current-password"` field had its own expected credential behavior. Chrome, Edge, and Safari offered the saved account when it received focus. Firefox filled that field on load and reload in both layouts. In the separate SMTP fixture there is **no native password input**. Firefox filled the plain `smtp_username` input despite `autocomplete="off"`. That field is unrelated to the saved website login and falls within [Gate 1](behavior-expectations.md). No tested browser opened a credential menu on the SMTP username during the recorded focus check.
+The neighboring `autocomplete="current-password"` field had its own expected credential behavior. Chrome, Edge, and Safari offered the saved account when it received focus. Firefox filled that field on load and reload in both layouts. In the separate configuration fixture there is **no native password input**. Firefox filled the plain username input despite `autocomplete="off"`. That field is unrelated to the saved website login and falls within [Gate 1](behavior-expectations.md). No tested browser opened a credential menu on the service username during the recorded focus check.
 
-The page counter watches only the secret. On both Chromium input controls it still read zero on load and reload while the secret already matched `:autofill`. The counter increased on interaction. In Firefox's SMTP case it stayed zero even as the adjacent username acquired the exact saved account. For reproductions, check each configuration field before interacting, and check native suggestion UI separately.
+The page counter watches only the secret. On both Chromium input controls it still read zero on load and reload while the secret already matched `:autofill`. The counter increased on interaction. In Firefox's configuration case it stayed zero even as the adjacent username acquired the exact saved account. For reproductions, check each configuration field before interacting, and check native suggestion UI separately.
 
-A second Firefox run started with a new profile, saved the disposable login at `/`, and opened `textarea-smtp` first. Both before interaction and after refreshing, `smtp_username.value` equaled the saved username and the field matched `:autofill`. The secret was empty and its counter was zero both times.
+A second Firefox run started with a new profile, saved the disposable login at `/`, and opened `textarea-account` first. Both before interaction and after refreshing, the ordinary input’s value equaled the saved username and the field matched `:autofill`. The secret was empty and its counter was zero both times.
 
 ## Gate 3
 
@@ -78,20 +78,36 @@ On the failing Chrome path, two trusted composition starts were observed. The fi
 
 ## Repair and control results
 
-### Firefox SMTP classification
+### Firefox username classification
 
 In a fresh headed Firefox 161.0 profile, the browser saved one login on the same-origin setup page. On each subsequent page the test read the field value and `:autofill` before interaction and after a reload. Every positive result matched the exact saved username.
 
-| Form                                                   | Username autocomplete | First load and reload            |
-| ------------------------------------------------------ | --------------------- | -------------------------------- |
-| SMTP username and secret textarea                      | `off` or omitted      | Username filled in both variants |
-| SMTP username alone                                    | `off` or omitted      | Username filled in both variants |
-| SMTP host alone                                        | Omitted               | Host stayed empty                |
-| SMTP host and SMTP username, both ordinary text inputs | Omitted               | Both stayed empty                |
+| Form                                                         | Username autocomplete | First load and reload            |
+| ------------------------------------------------------------ | --------------------- | -------------------------------- |
+| service username and secret textarea                         | `off` or omitted      | Username filled in both variants |
+| service username alone                                       | `off` or omitted      | Username filled in both variants |
+| service host alone                                           | Omitted               | Host stayed empty                |
+| service host and service username, both ordinary text inputs | Omitted               | Both stayed empty                |
 
-Additional single-field controls changed the associated label and the input identifiers independently. The browser still filled the field with either the label “SMTP username” and neutral identifiers, or the label “SMTP host” and the original `smtp_username` identifiers. With the host label and host identifiers together, it stayed empty. Firefox's installed `LoginManagerChild.sys.mjs` checks for a username-only login form when exactly one eligible text input is present and the field or form looks login-related. This explains why omitting `autocomplete` and removing the textarea each left the result unchanged. A form which really asks for a server host can reproduce the two-input result above.
+Additional controls varied the label and identifiers independently. An ordinary input filled when either the associated label or the field identifiers contained `username`. With a host label and host identifiers, it stayed empty.
 
-Use [the plain-input controls](../tests/manual/smtp-username.html) to repeat the tests without a secret. To reproduce the paired failure, open `?case=textarea-smtp&username=input` and repeat with `&omit-username-autocomplete`.
+Firefox 161 first looks for exactly one eligible input on a form without a password field. It accepts the candidate if the field or form looks login-related and no exclusion matches. It checks `/username/i` against the first associated label, ID, name, class, `aria-label` and placeholder. A form attribute or a single submit button with login wording can also qualify the form. [Candidate selection](https://github.com/mozilla-firefox/firefox/blob/9c70d5d48c866afc2e581d6b7ff6de98a1371d99/toolkit/components/passwordmgr/LoginManagerChild.sys.mjs#L788-L824) · [Field and form signals](https://github.com/mozilla-firefox/firefox/blob/9c70d5d48c866afc2e581d6b7ff6de98a1371d99/toolkit/components/passwordmgr/LoginHelper.sys.mjs#L1323-L1397) · [Attributes and labels](https://github.com/mozilla-firefox/firefox/blob/9c70d5d48c866afc2e581d6b7ff6de98a1371d99/toolkit/components/passwordmgr/LoginManager.shared.sys.mjs#L25-L45)
+
+The eligibility check explicitly accepts ordinary inputs with `autocomplete="off"` or no autocomplete hint. It requires an `HTMLInputElement`, so a one-row textarea can keep its accurate username label and submitted name. The visible account textarea can use the package's single-line editing with `revealed: true`. [Firefox 161 eligibility check](https://github.com/mozilla-firefox/firefox/blob/9c70d5d48c866afc2e581d6b7ff6de98a1371d99/toolkit/components/passwordmgr/LoginManager.shared.sys.mjs#L103-L139)
+
+Use the [username-only controls](../tests/manual/username-only.html) to compare the fields without a secret. In the [two-field fixture](../tests/manual/before-password.html), compare `?case=textarea-account&username=input` with `?case=textarea-account`. The December 2 measurements used an earlier domain-specific label and field names. The links here use their current generic equivalents.
+
+On December 3, a fresh headed Firefox 161.0 profile saved a disposable same-origin login. The renamed fixtures produced these results before focus, on both initial load and reload. Filled inputs contained the exact saved username and matched `:autofill`. Empty fields had no autofill match.
+
+| Field and form                                                                          | Result                        |
+| --------------------------------------------------------------------------------------- | ----------------------------- |
+| Service username input, autocomplete omitted or off                                     | Username filled               |
+| Same label, ID and name on a plain one-row textarea                                     | Empty                         |
+| Account ID input with a “Check locally” submit button                                   | Empty                         |
+| Same Account ID input with a “Sign in” submit button                                    | Username filled               |
+| Service host alone, or host and username as separate text inputs                        | All empty                     |
+| Ordinary username input beside a concealed textarea                                     | Username filled, secret empty |
+| Visible username textarea beside a concealed textarea, in the gate and package fixtures | Both empty                    |
 
 ### Editing after the repair
 
@@ -101,7 +117,7 @@ During native composition the browser retains the marked text. The fixture visua
 
 In regular Safari, macOS VoiceOver and the accessibility value were checked again after editing `🔑xA`. Leaving and refocusing, then asking VoiceOver to read the current line, produced three bullets while hidden, the actual value after Show, and three bullets again after Hide. Spoken feedback for a live, uncommitted IME candidate remains unverified.
 
-The five saved-credential cases were also repeated on the revised fixture in all four browsers. The original input controls showed the saved account, the three textarea secrets stayed clear, and the Firefox SMTP neighbor still filled. A separate active-composition probe appended a draft to a 12-character concealed secret in Chrome and Edge using Chromium's composition API, and in regular Safari using Apple Pinyin. While composing, the accessibility value exposed 12 bullets followed by the new draft `ni`. After commit it exposed 13 bullets. No credential suggestion appeared on the secret in these probes. This distinction matters to anyone who needs newly entered text, as well as the stored secret, concealed from accessibility clients.
+The five saved-credential cases were also repeated on the revised fixture in all four browsers. The original input controls showed the saved account, the three textarea secrets stayed clear, and the Firefox username field still filled. A separate active-composition probe appended a draft to a 12-character concealed secret in Chrome and Edge using Chromium's composition API, and in regular Safari using Apple Pinyin. While composing, the accessibility value exposed 12 bullets followed by the new draft `ni`. After commit it exposed 13 bullets. No credential suggestion appeared on the secret in these probes. This distinction matters to anyone who needs newly entered text, as well as the stored secret, concealed from accessibility clients.
 
 The three [browser regression cases](../tests/browser/before-password.test.ts) passed under Vitest in Chrome, Edge, and Firefox. Safari WebDriver timed out opening an automation session on two attempts. The same three test bodies passed in a regular Safari window, independently of the native keyboard and VoiceOver checks above.
 
@@ -116,31 +132,31 @@ The expanded fixture suite now passes all ten cases under WebDriver in Chrome, E
 
 The original six counterexamples were also replayed in Chrome with WebDriver keyboard actions and native form operations. The full browser suite passed 68 tests each on Chrome and Edge and 67 each on Firefox and Safari. The one Chromium-only IME test is skipped on the latter two browsers.
 
-After the form changes, all four desktop browsers showed the saved account on the input controls. All three textarea cases retained a zero unexpected-write count on the secret, with no saved-account suggestions on secret focus, typing, clearing or refocus. Firefox still filled the adjacent SMTP username. In Chrome, Apple Simplified Pinyin committed one `你` on both the native control and the fixture, and the following plain Enter submitted it.
+After the form changes, all four desktop browsers showed the saved account on the input controls. All three textarea cases retained a zero unexpected-write count on the secret, with no saved-account suggestions on secret focus, typing, clearing or refocus. Firefox still filled the adjacent service username. In Chrome, Apple Simplified Pinyin committed one `你` on both the native control and the fixture, and the following plain Enter submitted it.
 
-## Revised two-field SMTP fixture
+## Revised two-field account fixture
 
-The account retains its label, ID and submitted name, `smtp_username`. It uses a visible one-row textarea with single-line textbox semantics. The password has its own controller, reveal button and write counter. Integrators control both fields in this experiment. A secret component used next to an independently supplied text input cannot prevent Firefox from classifying that input as a username.
+The account keeps the same username label, ID and submitted name in the input and textarea variants. It uses a visible one-row textarea with single-line textbox semantics. The password has its own controller, reveal button and write counter. Integrators control both fields in this experiment. A secret component used next to an independently supplied text input cannot prevent Firefox from classifying that input as a username.
 
-| Browser                        | Two input-before-password controls            | Same-form and unowned textarea secrets | Revised SMTP username and secret                                                                     |
+| Browser                        | Two input-before-password controls            | Same-form and unowned textarea secrets | Revised service username and secret                                                                  |
 | ------------------------------ | --------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | Chrome 158.0.8127.88           | Autofill marking and saved-account menu       | Clear                                  | Both clear                                                                                           |
 | Edge 158.0.4370.45             | Autofill marking and saved-account menu       | Clear                                  | Both clear                                                                                           |
 | Firefox 161.0                  | Credential write and saved-account menu       | Clear                                  | Both clear. The ordinary username control still received the exact saved account on load and reload. |
 | Safari 27.0 (21625.1.29.18.28) | Saved-account suggestion and AutoFill control | Clear                                  | Both clear                                                                                           |
 
-Each candidate secret stayed empty with zero unexpected writes through load and reload. Focusing, typing, clearing and refocusing produced no saved-account or password-generation menu on the secret. On the revised SMTP form the username also stayed empty before interaction and offered no credentials during editing. The ordinary account password on the other two pages retained its own credential behavior.
+Each candidate secret stayed empty with zero unexpected writes through load and reload. Focusing, typing, clearing and refocusing produced no saved-account or password-generation menu on the secret. On the revised configuration form the username also stayed empty before interaction and offered no credentials during editing. The ordinary account password on the other two pages retained its own credential behavior.
 
-The revised SMTP form was checked with macOS VoiceOver in all four browsers, with and without the explicit single-line role on the secret. After moving focus to the account and back, the accessibility value and VoiceOver's read-current-line output both contained exactly twelve bullets. Show exposed the test string in both probes. Hide and refocus returned twelve bullets again. The refocus announcement followed the same concealment transitions in both role variants.
+The revised configuration form was checked with macOS VoiceOver in all four browsers, with and without the explicit single-line role on the secret. After moving focus to the account and back, the accessibility value and VoiceOver's read-current-line output both contained exactly twelve bullets. Show exposed the test string in both probes. Hide and refocus returned twelve bullets again. The refocus announcement followed the same concealment transitions in both role variants.
 
 With Apple Simplified Pinyin active on a prefilled secret, Chrome, Edge and Safari exposed twelve bullets followed by the new draft `ni` in the accessibility value. Firefox exposed bullets for the draft as well. VoiceOver could announce the new Chinese candidate in the candidate window. On Safari its copied current-line phrase contained mask glyph codes while the accessibility value still included `ni`. All four revealed exactly `sk_test_1234你` after commitment and spoke thirteen bullets after Hide. These observations distinguish disclosure of newly entered input from rereading the previously stored secret.
 
-Browser regressions cover independent editing, reset and ordered submission of both SMTP values. The prototype restores the original selection before applying a non-cancelable edit, retains the caret after a duplicate input event, and ignores an unrelated replacement write. Pasting only line breaks over a selection preserves the selected secret. Hide restores the mask synchronously. A completed reset invalidates pending composition, and a keyboard-generated line break submits once without adding a newline. The Chrome Apple Pinyin run committed one `你` in both the native control and the fixture. Moving focus during the `ni` draft also committed the same text as the native control in the paired Chrome run.
+Browser regressions cover independent editing, reset and ordered submission of both configuration values. The prototype restores the original selection before applying a non-cancelable edit, retains the caret after a duplicate input event, and ignores an unrelated replacement write. Pasting only line breaks over a selection preserves the selected secret. Hide restores the mask synchronously. A completed reset invalidates pending composition, and a keyboard-generated line break submits once without adding a newline. The Chrome Apple Pinyin run committed one `你` in both the native control and the fixture. Moving focus during the `ni` draft also committed the same text as the native control in the paired Chrome run.
 
 The fixture used in the December 2 saved-credential and VoiceOver measurements had checksum `1124a8d840da1f375a9641e1884486011f812c41f437eb94057c6994f4529073` (SHA-256). Its 18 browser regressions passed in all four browsers. The complete browser runs passed 76 tests each in Chrome and Edge and 75 each in Firefox and Safari, with one Chromium-only test skipped in each of the latter two. All 262 unit tests and the repository checks passed.
 
 ## Coverage limits
 
-The desktop investigation is complete for the tested layouts. Two limits matter to integrators. An application that keeps an ordinary SMTP username input can still see Firefox fill that neighboring field. Where the application owns the markup, the tested two-textarea layout avoids that fill. During Pinyin input, the keyboard or screen reader can expose the new draft or candidate. The previously committed secret stayed masked on refocus. Preserving composition and documenting that feedback is acceptable for this prototype.
+The desktop investigation is complete for the tested layouts. Two limits matter to integrators. An application that keeps an ordinary service username input can still see Firefox fill that neighboring field. Where the application owns the markup, the tested two-textarea layout avoids that fill. During Pinyin input, the keyboard or screen reader can expose the new draft or candidate. The previously committed secret stayed masked on refocus. Preserving composition and documenting that feedback is acceptable for this prototype.
 
 The results apply to the listed desktop builds and their built-in password managers. iOS Safari, Android/Gboard, Windows, third-party password-manager extensions, and screen readers other than macOS VoiceOver remain unverified. The preceding sections document the prototype. The current fixture attaches the package controller directly.

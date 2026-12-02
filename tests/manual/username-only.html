@@ -1,17 +1,20 @@
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" />
-  <title>Firefox SMTP username control</title>
-  <h1>SMTP username control</h1>
+  <title>Firefox username-only form controls</title>
+  <h1>Username-only form controls</h1>
   <p>
     Save a disposable login at <a href="/">the same-origin setup page</a>, then open each case and
     reload before focusing a field.
   </p>
   <ul>
-    <li><a href="?">SMTP username, autocomplete omitted</a></li>
-    <li><a href="?off">SMTP username, autocomplete off</a></li>
-    <li><a href="?neutral">SMTP host only, autocomplete omitted</a></li>
-    <li><a href="?host">SMTP host and SMTP username, autocomplete omitted</a></li>
+    <li><a href="?">Service username, autocomplete omitted</a></li>
+    <li><a href="?off">Service username, autocomplete off</a></li>
+    <li><a href="?textarea">Same service username on a one-row textarea</a></li>
+    <li><a href="?account-id">Account ID with neutral identifiers</a></li>
+    <li><a href="?account-id&login">Same Account ID with a Sign in button</a></li>
+    <li><a href="?neutral">Service host only, autocomplete omitted</a></li>
+    <li><a href="?host">Service host and username, autocomplete omitted</a></li>
   </ul>
   <form method="post">
     <button type="submit">Check locally</button>
@@ -21,17 +24,26 @@
     const params = new URLSearchParams(location.search);
     const form = document.querySelector("form");
     const fields = [];
-    function addField(title, name) {
+    function addField(title, name, tag = "input") {
       const label = document.createElement("label");
-      const input = document.createElement("input");
+      const input = document.createElement(tag);
+      if (tag === "textarea") input.rows = 1;
       input.name = input.id = name;
       if (params.has("off")) input.autocomplete = "off";
       label.append(title + " ", input);
       form.insertBefore(label, form.lastElementChild);
       fields.push(input);
     }
-    if (params.has("host") || params.has("neutral")) addField("SMTP host", "smtp_host");
-    if (!params.has("neutral")) addField("SMTP username", "smtp_username");
+    if (params.has("host") || params.has("neutral")) addField("Service host", "service_host");
+    if (params.has("login")) form.querySelector("button").textContent = "Sign in";
+    if (params.has("account-id")) addField("Account ID", "account_id");
+    else if (!params.has("neutral")) {
+      addField(
+        "Service username",
+        "service_username",
+        params.has("textarea") ? "textarea" : "input",
+      );
+    }
     function report() {
       const output = document.querySelector("output");
       const summary = fields
