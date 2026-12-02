@@ -10,8 +10,8 @@ type BrowserSupport = readonly [Assessment, Assessment, Assessment, Assessment];
 type MatrixRow = {
   label: string;
   solutions: readonly [
-    BrowserSupport | string,
-    BrowserSupport | string,
+    BrowserSupport,
+    BrowserSupport,
     BrowserSupport,
     BrowserSupport,
     BrowserSupport,
@@ -67,6 +67,16 @@ const noAutomaticFill: BrowserSupport = [
   ["supported", "No automatic fill observed."],
   ["supported", "No automatic fill observed."],
   ["supported", "Safari requires user action to fill."],
+];
+
+const sameSavedAccountOffer: Assessment = [
+  "supported",
+  "The field offered the same saved login on focus with or without a following password.",
+];
+
+const addedStrongPasswordOffer: Assessment = [
+  "unsupported",
+  "Safari offered a strong password when another password field followed. The field alone showed no such offer.",
 ];
 
 const nativeClipboard = allBrowsers(
@@ -134,8 +144,24 @@ const supportMatrix = [
   {
     label: "Avoids pairing with a following password",
     solutions: [
-      "Native password field",
-      "Native password field",
+      [
+        sameSavedAccountOffer,
+        sameSavedAccountOffer,
+        [
+          "supported",
+          "Firefox filled the saved password on load and reload with or without a following password.",
+        ],
+        addedStrongPasswordOffer,
+      ],
+      [
+        sameSavedAccountOffer,
+        sameSavedAccountOffer,
+        [
+          "supported",
+          "Firefox offered the saved login and password generation with or without a following password.",
+        ],
+        addedStrongPasswordOffer,
+      ],
       [
         ["unsupported", "The browser filled the saved username on interaction in both layouts."],
         ["unsupported", "The browser filled the saved username on interaction in both layouts."],
@@ -143,10 +169,7 @@ const supportMatrix = [
           "unsupported",
           "The browser filled the saved username on load and refresh in both layouts.",
         ],
-        [
-          "unsupported",
-          "Safari offered a strong password in both layouts. The field stayed empty on load and refresh.",
-        ],
+        addedStrongPasswordOffer,
       ],
       allBrowsers(
         "supported",
@@ -259,11 +282,6 @@ export function renderSupportMatrix(): void {
       if (column.dataset.recommended) cell.dataset.recommended = "true";
 
       tableRow.append(cell);
-      if (typeof statuses === "string") {
-        cell.textContent = statuses;
-        continue;
-      }
-
       const group = document.createElement("span");
       group.className = "browser-support";
       group.setAttribute("role", "group");
@@ -337,12 +355,10 @@ export function renderSupportMatrix(): void {
               nextColumn += 1;
               break;
             case "ArrowUp":
-              do nextRow -= 1;
-              while (buttonRows[nextRow] && !buttonRows[nextRow]?.[columnIndex]);
+              nextRow -= 1;
               break;
             case "ArrowDown":
-              do nextRow += 1;
-              while (buttonRows[nextRow] && !buttonRows[nextRow]?.[columnIndex]);
+              nextRow += 1;
               break;
             default:
               return;
