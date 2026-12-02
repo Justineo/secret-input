@@ -63,12 +63,10 @@ describe("demo initialization", () => {
     expect(element<HTMLButtonElement>("#continue-setup").disabled).toBe(false);
   });
 
-  it("opens the linked compatibility matrix before setup and keeps the pairing evidence distinct", async () => {
-    history.replaceState(null, "", "/#credential-layouts");
+  it("shows the compatibility matrix before setup and keeps the pairing evidence distinct", async () => {
     await import("../src/demo.ts");
-    const table = element<HTMLDetailsElement>("#credential-layouts");
-    expect(table.open).toBe(true);
-    table.dispatchEvent(new Event("toggle"));
+    const table = element("section#credential-layouts");
+    expect(table.querySelector("h2")?.textContent).toBe("Compatibility");
     await vi.dynamicImportSettled();
     const status = (label: string, column: number) => {
       const row = [...table.querySelectorAll("tbody tr")].find(
@@ -95,9 +93,13 @@ describe("demo initialization", () => {
     expect(status("Avoids pairing with a following password", 3)).toEqual(
       Array(4).fill("Unsupported"),
     );
-    expect(status("Avoids pairing with a following password", 1)).toEqual(
-      Array(4).fill("Not applicable"),
+    const pairing = [...table.querySelectorAll("tbody tr")].find(
+      (row) => row.querySelector("th")?.textContent === "Avoids pairing with a following password",
+    )!;
+    expect([...pairing.querySelectorAll("td")].slice(0, 2).map((cell) => cell.textContent)).toEqual(
+      ["Native password field", "Native password field"],
     );
+    expect(table.querySelectorAll("#compatibility-legend > span")).toHaveLength(3);
     expect(status("No automatic autofill", 5)).toEqual(Array(4).fill("Supported"));
     expect(element("#setup-username")).toBeTruthy();
     expect(document.querySelector("#masked-signing-secret")).toBeNull();
@@ -239,7 +241,7 @@ describe("demo initialization", () => {
   });
 
   it("navigates browser results across solutions and behaviors with arrow keys", async () => {
-    const { renderSupportMatrix } = await import("../src/comparison.ts");
+    const { renderSupportMatrix } = await import("../src/compatibility.ts");
     renderSupportMatrix();
     const button = (row: number, solution: number, browser: number) =>
       element<HTMLButtonElement>(
@@ -259,6 +261,10 @@ describe("demo initialization", () => {
     expect(element("#support-detail").textContent).toBe(
       "Secret field shows password suggestions on focus.",
     );
+    press("ArrowDown");
+    expect(document.activeElement).toBe(button(4, 2, 1));
+    press("ArrowUp");
+    expect(document.activeElement).toBe(button(2, 2, 1));
     press("ArrowLeft");
     expect(document.activeElement).toBe(button(2, 1, 4));
     press("ArrowUp");
@@ -270,7 +276,7 @@ describe("demo initialization", () => {
   });
 
   it("stops arrow navigation at edges and preserves Tab and modified shortcuts", async () => {
-    const { renderSupportMatrix } = await import("../src/comparison.ts");
+    const { renderSupportMatrix } = await import("../src/compatibility.ts");
     renderSupportMatrix();
     const buttons = [...document.querySelectorAll<HTMLButtonElement>(".browser-detail")];
     const first = buttons[0]!;

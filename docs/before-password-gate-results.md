@@ -1,6 +1,6 @@
 # Secret Input before a password field
 
-On December 2, 2026, all four tested macOS browsers offered a saved login on the input controls and left the JS-masked textarea secret clear. Firefox also filled an ordinary SMTP username input independently of the secret. The revised two-field SMTP fixture uses an always-visible single-line textarea for that account and a separately masked textarea for the secret. Both stayed empty through reload and neither offered a saved account. The earlier input-based SMTP layout remains available as a control. The [current fixture results](#revised-two-field-smtp-fixture) apply to the prototype. Mobile and production integration remain unverified.
+On December 2, 2026, all four tested macOS browsers offered a saved login on the input controls and left the JS-masked textarea secret clear. Firefox also filled an ordinary SMTP username input independently of the secret. The revised two-field SMTP fixture uses an always-visible single-line textarea for that account and a separately masked textarea for the secret. Both stayed empty through reload and neither offered a saved account. The earlier input-based SMTP layout remains available as a control. The [package results](#current-package-and-compatibility-table) cover the desktop integration. The [earlier fixture results](#revised-two-field-smtp-fixture) document the prototype. Mobile remains unverified.
 
 ## Current package and compatibility table
 
