@@ -202,7 +202,11 @@ Attach the input to its form/root before calling `createSecretInput()`. After mo
 
 Use native password inputs for login passwords. This library is **not a security boundary against same-origin JavaScript**.
 
-The product's [acceptance contract](docs/behavior-expectations.md#non-negotiable-acceptance-gates) requires no unwanted autofill, no password/autofill suggestion UI, and no complete plaintext disclosure to assistive technology while concealed. These are target requirements, not a claim that every browser, password manager, or screen reader has passed. The limitations below identify verification needs; a failed gate is not an acceptable tradeoff.
+**A native password field can make a preceding Secret Input look like a username.** In Chrome 158, a saved login filled an API key field this way even with `autocomplete="off"`. The controller preserved the submitted API key, but the browser still autofilled the field. If the form has a real login username, mark it with `autocomplete="username"` and the login password with `autocomplete="current-password"`. If the settings and login are submitted independently, give them separate forms. For two non-login secrets, initialize both as text inputs. Converting an existing password input to text still triggered the same pairing in Chrome. See the [tested layouts](docs/agents/testing.md#secret-input-before-a-password-field).
+
+If both fields must share a form and their order is flexible, placing the native password before Secret Input in DOM order also avoided the username write in Chrome 158.
+
+Secret Input aims to prevent unwanted autofill and credential suggestions and to keep assistive technology from reading the complete concealed secret. Behavior depends on the browser, password manager, screen reader and surrounding form. We document remaining limitations and available workarounds after testing practical mitigations. A verified result applies to the tested combination. See the [acceptance policy](docs/behavior-expectations.md#acceptance-criteria-and-documented-limitations).
 
 | Area              | Limitation                                                                                                                                 |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -499,3 +499,20 @@ code {
     transition: none;
   }
 }
+.layout-results {
+  margin-block-start: 4rem;
+}
+.layout-results table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.layout-results :is(th, td) {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--stroke);
+  text-align: start;
+  vertical-align: top;
+}
+.layout-results > * + * {
+  margin-block-start: var(--space-4);
+}

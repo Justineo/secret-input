@@ -107,7 +107,18 @@ const supportMatrix = [
       noAutomaticFill,
       noAutomaticFill,
       noAutomaticFill,
-      noAutomaticFill,
+      [
+        [
+          "caveats",
+          "A following password field can cause a saved username to be filled on interaction.",
+        ],
+        [
+          "caveats",
+          "A following password field can cause a saved username to be filled on interaction.",
+        ],
+        ["caveats", "A following password field can cause a saved username to be filled on load."],
+        noAutomaticFill[3],
+      ],
     ],
   },
   {
@@ -132,7 +143,10 @@ const supportMatrix = [
         ["unsupported", "Both fields show password suggestions on focus."],
       ],
       allBrowsers("supported", "No password suggestions observed."),
-      allBrowsers("supported", "No password suggestions observed."),
+      allBrowsers(
+        "caveats",
+        "A following password field can trigger a saved-account menu on this field.",
+      ),
     ],
   },
   {

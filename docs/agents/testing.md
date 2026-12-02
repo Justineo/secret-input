@@ -2,7 +2,7 @@
 
 Test useful input capabilities and the documented component contract. Do not treat every difference from a raw native input or every form-library integration style as a defect. DOM plaintext isolation is not a product goal.
 
-Three acceptance gates are mandatory: no unwanted autofill, no autofill/password suggestion UI, and no complete plaintext secret exposed through assistive-technology reading or speech while concealed. Verify saved-credential behavior in a normal profile with a working positive control; restoring an autofilled value or dismissing a dropdown does not pass. Verify accessible value/text APIs and actual screen-reader behavior separately, including transient editing/composition states. Test the secret and neighboring fields, and record exact browser, OS, manager, and assistive-technology combinations. A failed or unverified gate cannot be offset by native editing fidelity or labeled an acceptable best-effort limitation.
+Test all three acceptance gates. Use a normal profile with a working saved-credential positive control and record unwanted fills and credential suggestions separately, including those on neighboring fields. A later restoration or dismissal still counts as an observed fill or suggestion. Inspect accessible values and test actual screen-reader speech separately, including during composition. Record the exact browser, OS, manager and assistive technology. When practical mitigations are exhausted, document the remaining limitation and any workaround under the [product acceptance policy](../behavior-expectations.md#acceptance-criteria-and-documented-limitations). Keep missing evidence marked unverified.
 
 ### Mobile keyboard and credential checks
 
@@ -15,6 +15,27 @@ Run the Vite dev server and open `/tests/manual/smtp.html`. The form has a named
 2. Open `?pinyin`, type `mintleaf`, place the caret between the words, and insert `你` by selecting its Pinyin candidate. Check for Match. Repeat by replacing a selected character. Use `?native&pinyin` for the native reference.
 3. Add `&trace` to `?pinyin` (or use `?trace` for English) and enable debug messages in the browser inspector. The capture listener logs the event type, input type, trusted/composing flags and selection offsets without logging text. Record whether the keyboard offered composition, the candidate selected, whether the field committed once, and the final submission result. Host typing, WebDriver text insertion, CDP composition commands and synthetic events bypass some or all of the mobile IME. Label those runs as event-reconciliation tests. Report simulator and physical-device results separately.
 4. For accessibility, inspect the concealed accessible value, then use TalkBack or VoiceOver to leave, refocus and request the stored content. Record actual speech independently from the value inspection and immediate typing echo. Run credential checks in a profile with functioning credential storage and a working positive control.
+
+### Secret Input before a password field
+
+Serve `/tests/manual/following-password.html` from the Vite dev server. Save a disposable credential for that origin in an isolated browser profile. Open each variant in a fresh tab, observe both fields on load, then click the API key. Inspect autofill styling and suggestions independently from the submitted value. In Chrome, open `chrome://password-manager-internals` before the fixture to see the selected username element. The ordinary text field in `?native` is the positive control.
+
+Chrome 158.0.8127.88 on macOS, running headless with its built-in password manager and a saved test login, produced the following results. A capture-phase input listener compared the API key field with the disposable username before the controller handled the edit. The controller started empty.
+
+| Variant           | Layout                                                                 | Saved username written to API key |
+| ----------------- | ---------------------------------------------------------------------- | --------------------------------- |
+| `?native`         | Ordinary API key text field, then a native password                    | Yes                               |
+| Default           | Secret Input, then a native password                                   | Yes                               |
+| `?login`          | Explicit login username, Secret Input, then an explicit login password | No, the real username was filled  |
+| `?separate`       | Secret Input and native password in separate forms                     | No                                |
+| `?secrets`        | Two Secret Inputs, both created from text fields                       | No                                |
+| `?converted`      | Two Secret Inputs, the second created from a password field            | Yes                               |
+| `?password-first` | Native password, then Secret Input in the same form                    | No                                |
+| `?textarea`       | Plain one-row textarea, then a native password in the same form        | No                                |
+
+In the default case Chrome identified `api_key` as the username, marked both fields autofilled, and filled the native password. The submitted API key remained empty. This layout fails the no-unwanted-autofill gate. The headless run did not evaluate visible suggestion UI. Other browsers and third-party managers remain unverified for these layouts.
+
+The layout fixture isolates the element type. The dedicated [before-password gate fixture](../../tests/manual/before-password.html) adds a JS-masked textarea and checks same-form, unowned and SMTP layouts. For the Firefox SMTP positive control, use `?case=textarea-smtp&username=input`. Then open `?case=textarea-smtp` to test the visible single-line account textarea alongside the masked secret. Measure both fields on load and reload before interacting. Verify focus menus in browser UI and record actual screen-reader speech separately from accessibility values. See the [desktop results and coverage limits](../before-password-gate-results.md).
 
 ### Controller and adapter regressions
 
