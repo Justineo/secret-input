@@ -13,15 +13,16 @@ type ValueProps =
   | { value?: never; defaultValue?: string };
 
 export type SecretInputProps = Omit<
-  ComponentPropsWithoutRef<"input">,
+  ComponentPropsWithoutRef<"textarea">,
   "children" | "defaultValue" | "onChange" | "onChangeCapture" | "type" | "value"
 > &
   ValueProps & {
+    pattern?: string | undefined;
     onChange?: (value: string) => void;
     revealed?: boolean;
     customValidity?: string | undefined;
     validationMessages?: ValidationMessages | undefined;
-    ref?: Ref<HTMLInputElement>;
+    ref?: Ref<HTMLTextAreaElement>;
   };
 
 export function SecretInput({
@@ -56,12 +57,12 @@ export function SecretInput({
       presentation: redact(initialValue),
     };
   });
-  const controller = useRef<SecretInputController | null>(null);
+  const controller = useRef<SecretInputController<HTMLTextAreaElement> | null>(null);
   const [ready, setReady] = useState(false);
   const controlledValue = useRef(value);
 
   const setInput = useCallback(
-    (element: HTMLInputElement | null) => {
+    (element: HTMLTextAreaElement | null) => {
       if (!element) {
         return;
       }
@@ -104,7 +105,7 @@ export function SecretInput({
     });
   });
 
-  const handleInput = (event: InputEvent<HTMLInputElement>): void => {
+  const handleInput = (event: InputEvent<HTMLTextAreaElement>): void => {
     const field = controller.current;
     if (!field) return;
     try {
@@ -122,7 +123,7 @@ export function SecretInput({
     }
   };
 
-  return createElement("input", {
+  return createElement("textarea", {
     autoCapitalize: "off",
     autoCorrect: "off",
     spellCheck: false,
@@ -134,6 +135,10 @@ export function SecretInput({
     defaultValue: initial.presentation,
     onInput: handleInput,
     ref: setInput,
-    type: "text",
+    rows: 1,
+    wrap: "off",
+    role: "textbox",
+    "aria-multiline": false,
+    enterKeyHint: "go",
   });
 }

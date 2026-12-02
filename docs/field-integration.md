@@ -9,12 +9,12 @@ Keep the native input and add ordinary form controls around it. This example use
 ```html
 <form id="integration-form" novalidate>
   <label for="signing-key">Signing key</label>
-  <input
+  <textarea
     id="signing-key"
     name="signingKey"
-    type="text"
+    rows="1"
     aria-describedby="key-format key-visibility key-error"
-  />
+  ></textarea>
   <p id="key-format">Enter the 32-character hexadecimal key supplied by your integration.</p>
   <p id="key-visibility">Content is hidden.</p>
   <p id="key-error" hidden></p>

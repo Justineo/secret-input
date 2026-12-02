@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, shallowRef, useModel, watch } from "vue";
-import type { ComponentPublicInstance, InputHTMLAttributes } from "vue";
+import type { ComponentPublicInstance, TextareaHTMLAttributes } from "vue";
 
 import { createSecretInput, redact } from "../secret-input.ts";
 import type { SecretInputController, SecretInputOptions } from "../secret-input.ts";
@@ -15,7 +15,7 @@ defineOptions({
 // Native attributes stay in $attrs so Vue applies them directly to the input.
 interface Props
   extends /* @vue-ignore */ Omit<
-    InputHTMLAttributes,
+    TextareaHTMLAttributes,
     | "value"
     | "type"
     | "onChange"
@@ -51,7 +51,7 @@ const emit = defineEmits<{
   input: [event: InputEvent];
 }>();
 const initialPresentation = redact(model.value ?? "");
-const controller = shallowRef<SecretInputController>();
+const controller = shallowRef<SecretInputController<HTMLTextAreaElement>>();
 
 defineExpose({
   get input() {
@@ -87,7 +87,7 @@ function sync(): void {
 
 function setInput(node: Element | ComponentPublicInstance | null): void {
   // This ref belongs to the template's native input, including during iframe hydration.
-  const element = node as HTMLInputElement | null;
+  const element = node as HTMLTextAreaElement | null;
   if (element === controller.value?.input) {
     sync();
     return;
@@ -126,17 +126,19 @@ watch(getOptions, sync, { flush: "post" });
 </script>
 
 <template>
-  <input
+  <textarea
     :ref="setInput"
     autocapitalize="off"
     autocorrect="off"
     spellcheck="false"
     v-bind="{ ...$attrs, ...passwordManagerAttributes }"
-    style="ime-mode: disabled"
+    rows="1"
+    wrap="off"
+    role="textbox"
+    aria-multiline="false"
+    enterkeyhint="go"
     :readonly="!controller || props.readonly || props.readOnly"
     :required="props.required"
-    :value.attr="initialPresentation"
-    type="text"
     autocomplete="off"
-  />
+    >{{ initialPresentation }}</textarea>
 </template>

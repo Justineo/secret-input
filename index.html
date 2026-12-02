@@ -137,7 +137,16 @@ field.value; // 'sk_test_123'</code></pre>
               <img class="browser-icon" data-support="unsupported" width="18" height="18" alt="" />
               Unsupported
             </span>
-            <span><span class="unverified-mark" aria-hidden="true">?</span> Unverified</span>
+            <span
+              ><img
+                class="browser-icon"
+                data-support="inapplicable"
+                width="18"
+                height="18"
+                alt=""
+              />
+              Not applicable</span
+            >
           </span>
 
           <div
@@ -160,8 +169,7 @@ field.value; // 'sk_test_123'</code></pre>
                   <th scope="col">New-password</th>
                   <th scope="col">CSS masking</th>
                   <th scope="col">Textarea + CSS</th>
-                  <th scope="col" data-recommended="true">Secret Input 0.2.0</th>
-                  <th scope="col">JS-masked textarea (prototype)</th>
+                  <th scope="col" data-recommended="true">Secret Input</th>
                 </tr>
               </thead>
               <tbody id="support-matrix"></tbody>
@@ -171,9 +179,11 @@ field.value; // 'sk_test_123'</code></pre>
             <p>Select a browser for details.</p>
           </div>
           <p class="caption compatibility-note">
-            Password-field pairing was tested on macOS 26.6.2 in Chrome 158, Edge 158, Firefox 161
-            and Safari 27, in a shared form and outside a form. Mobile browsers and third-party
-            password managers remain unverified.
+            The autofill and suggestion rows use the Webhook URL and Signing secret form. The
+            pairing row checks whether a following password makes a non-password field a target for
+            saved logins or password generation. Pairing was tested on macOS 26.6.2 in Chrome 158,
+            Edge 158, Firefox 161 and Safari 27, in a shared form and outside a form. Mobile
+            browsers and third-party password managers remain unverified.
             <a
               href="https://github.com/Justineo/secret-input/blob/main/docs/before-password-gate-results.md"
               >Test results and settings</a

@@ -1,5 +1,7 @@
 # Browser, editing, and input methods
 
+The React and Vue adapters and the recommended vanilla editor use a single-row textarea. Its native IME draft is confined to the current selection. The controller commits at composition end, keeps the stored value out of the draft, and masks the presentation again on cancellation or blur. Enter outside composition submits the form. The text-input IME suppression and priming observations below apply to legacy vanilla input hosts and the comparison controls.
+
 Support current Chromium, Firefox, and WebKit, including Safari and iOS Safari. The public editing surface stays native, while privacy requirements force the controller to replace browser value mutation for insertions.
 
 Selections use logical grapheme positions inside the controller. Redacted DOM offsets map directly to those positions; revealed DOM selections use UTF-16 offsets and are translated at the boundary. `Intl.Segmenter` keeps surrogate pairs, combining sequences, and emoji ZWJ sequences atomic; the fallback is code-point based for non-browser embedding environments.

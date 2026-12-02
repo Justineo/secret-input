@@ -18,6 +18,8 @@ Run the Vite dev server and open `/tests/manual/smtp.html`. The form has a named
 
 ### Secret Input before a password field
 
+The paired-field row tests the behavior of the secret before a native password. Evaluate automatic fill on load/reload and suggestions on interaction independently in the ordinary Webhook URL / Signing secret form. The current product uses a textarea. The following text-input results describe the legacy host.
+
 Serve `/tests/manual/following-password.html` from the Vite dev server. Save a disposable credential for that origin in an isolated browser profile. Open each variant in a fresh tab, observe both fields on load, then click the API key. Inspect autofill styling and suggestions independently from the submitted value. In Chrome, open `chrome://password-manager-internals` before the fixture to see the selected username element. The ordinary text field in `?native` is the positive control.
 
 Chrome 158.0.8127.88 on macOS, running headless with its built-in password manager and a saved test login, produced the following results. A capture-phase input listener compared the API key field with the disposable username before the controller handled the edit. The controller started empty.
@@ -37,7 +39,7 @@ In the default case Chrome identified `api_key` as the username, marked both fie
 
 The layout fixture isolates the element type. The dedicated [before-password gate fixture](../../tests/manual/before-password.html) adds a JS-masked textarea and checks same-form, unowned and SMTP layouts. For the Firefox SMTP positive control, use `?case=textarea-smtp&username=input`. Then open `?case=textarea-smtp` to test the visible single-line account textarea alongside the masked secret. Measure both fields on load and reload before interacting. Verify focus menus in browser UI and record actual screen-reader speech separately from accessibility values. See the [desktop results and coverage limits](../before-password-gate-results.md).
 
-The website has one Compatibility table. Opening it on the setup screen or following `#credential-layouts` shows the same matrix as the completed demo without inserting comparison fields or writing the setup flag. Keep the following-password layout as a behavior row. The JS-masked textarea prototype has its own column beside the released controller. A question mark denotes an unverified combination.
+The website has one Compatibility table. Opening it on the setup screen or following `#credential-layouts` shows the same matrix as the completed demo without inserting comparison fields or writing the setup flag. Keep the following-password layout as a behavior row. Use one Secret Input column. The ordinary layout supplies the automatic-fill and suggestion rows. The pairing row uses the same-form and form-less layouts with a following password and a standalone control to distinguish intrinsic credential UI.
 
 ### Controller and adapter regressions
 
@@ -95,7 +97,7 @@ Verify cold loads against the production build, including disabled JavaScript, b
 
 Validation regression coverage must include synchronous patches, omitted keys versus explicit undefined, dynamic framework prop additions/replacement/removal, Unicode lengths, optional emptiness, native required messages, reset, native disabled/readonly exemptions, submission blocking, and preserved node/selection/history. Verify that the controller never extends input state or overrides setCustomValidity, and that no DOM rule migration or observation is required. Application customValidity persists through edits, history, same-value synchronization, reveal, reset, and unrelated React/Vue renders. Removing the prop or explicitly clearing the option exposes remaining rule errors. Native methods remain unmodified; direct native writes are not a separate managed error source. Check disabled/readonly/fieldset exemptions without losing stored errors, SSR prop consumption, and probe cleanup/reuse across value, rule, message-context, and owner-document changes. Invalid length configuration must reject the whole patch before state changes. Message-map overrides for all four supported failures must accept strings and synchronous formatters, update independently, fall back on empty/undefined entries or results and formatter exceptions without interrupting edits, history, reset, or native submission blocking, preserve rule enforcement and application-error priority, disappear when the rule passes, and stay out of DOM/SSR output. Verify formatter context, native required/pattern default wording, refreshing formatter closures without rewriting cached probe values, and replacement rather than merging of maps. Length-only checks must not create or write a detached validator.
 
-The textarea candidate is comparison-only; it does not change the package controller or adapters.
+The CSS-masked textarea is comparison-only; it does not change the package controller or adapters.
 It uses native value and history, `rows="1"`, `wrap="off"`, and horizontal caret scrolling.
 Its small adapter blocks cancelable line-break edits and rejects multiline paste/drop without
 rewriting the value. Plain Enter and cancelable line-break `beforeinput` from software keyboards call the test form's

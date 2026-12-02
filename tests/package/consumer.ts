@@ -40,9 +40,9 @@ void vueProps;
 
 import { createSecretInput } from "secret-input";
 import type { SecretInputController, SecretInputOptions } from "secret-input";
-const element = document.createElement("input");
+const element = document.createElement("textarea");
 const options: SecretInputOptions = { value: "AB", pattern: "[A-Z]+", minLength: 2 };
-const controller: SecretInputController = createSecretInput(element, options);
+const controller: SecretInputController<HTMLTextAreaElement> = createSecretInput(element, options);
 controller.update({
   value: "ABC",
   defaultValue: "",
@@ -74,7 +74,7 @@ void actual;
 // @ts-expect-error Controller state is changed through update, not property assignment.
 controller.value = "next";
 // @ts-expect-error A controller is distinct from the native input.
-const input: HTMLInputElement = controller;
+const input: HTMLTextAreaElement = controller;
 void input;
 // @ts-expect-error Native inputs have no secret-state extension.
 element.secretValue = "next";

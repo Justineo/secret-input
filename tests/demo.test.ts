@@ -70,16 +70,35 @@ describe("demo initialization", () => {
     expect(table.open).toBe(true);
     table.dispatchEvent(new Event("toggle"));
     await vi.dynamicImportSettled();
-    const row = [...table.querySelectorAll("tbody tr")].find((row) =>
-      row.querySelector("th")?.textContent.includes("following password"),
-    )!;
-    const status = (cell: number) =>
-      [...row.querySelectorAll(`td:nth-of-type(${cell}) button`)].map(
+    const status = (label: string, column: number) => {
+      const row = [...table.querySelectorAll("tbody tr")].find(
+        (row) => row.querySelector("th")?.textContent === label,
+      )!;
+      return [...row.querySelectorAll(`td:nth-of-type(${column}) button`)].map(
         (button) => button.getAttribute("aria-label")?.split(": ")[1],
       );
-    expect(status(4)).toEqual(Array(4).fill("Unverified"));
-    expect(status(5)).toEqual(Array(4).fill("Unsupported"));
-    expect(status(6)).toEqual(Array(4).fill("Supported"));
+    };
+    expect([...table.querySelectorAll("thead th")].map((th) => th.textContent).slice(1)).toEqual([
+      "Autocomplete off",
+      "New-password",
+      "CSS masking",
+      "Textarea + CSS",
+      "Secret Input",
+    ]);
+    expect(status("No automatic autofill", 3)).toEqual(Array(4).fill("Supported"));
+    expect(status("Avoids autofill UI", 3)).toEqual([
+      "Supported",
+      "Supported",
+      "Supported",
+      "Unsupported",
+    ]);
+    expect(status("Avoids pairing with a following password", 3)).toEqual(
+      Array(4).fill("Unsupported"),
+    );
+    expect(status("Avoids pairing with a following password", 1)).toEqual(
+      Array(4).fill("Not applicable"),
+    );
+    expect(status("No automatic autofill", 5)).toEqual(Array(4).fill("Supported"));
     expect(element("#setup-username")).toBeTruthy();
     expect(document.querySelector("#masked-signing-secret")).toBeNull();
   });
@@ -197,7 +216,9 @@ describe("demo initialization", () => {
     expect(textareaAutofill.getAttribute("aria-label")).toBe("Chrome: Supported");
     const button = element<HTMLButtonElement>(".browser-detail");
     button.focus();
-    expect(element("#support-detail").textContent).toBe("Both fields are filled automatically.");
+    expect(element("#support-detail").textContent).toContain(
+      "marks the field for autofill on load",
+    );
     expect(button.getAttribute("aria-current")).toBe("true");
     const last = document.querySelector<HTMLButtonElement>(
       ".browser-support .browser-detail:last-child",
@@ -295,7 +316,7 @@ describe("demo initialization", () => {
     const fields = [
       ...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[id$="-signing-secret"]'),
     ];
-    const masked = element<HTMLInputElement>("#masked-signing-secret");
+    const masked = element<HTMLTextAreaElement>("#masked-signing-secret");
     const controller = createSecretInput(masked);
     const value = 'test"<>& 🔐';
     for (const field of fields) {
@@ -344,7 +365,7 @@ describe("demo initialization", () => {
     const { initializeComparison } = await import("../src/comparison.ts");
     const { createSecretInput } = await import("../src/index.ts");
     initializeComparison(element<HTMLElement>("#demo-root"), () => {});
-    const masked = element<HTMLInputElement>("#masked-signing-secret");
+    const masked = element<HTMLTextAreaElement>("#masked-signing-secret");
     const controller = createSecretInput(masked);
     controller.update({ value: "old" });
     element<HTMLInputElement>("#show-actual-values").click();
