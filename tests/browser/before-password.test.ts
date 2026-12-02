@@ -11,7 +11,7 @@ async function openCase(query: string) {
   frame.src = "/tests/manual/before-password.html?case=" + query;
   if (!frame.isConnected) document.body.append(frame);
   await loaded;
-  field = frame.contentDocument!.querySelector<HTMLTextAreaElement>("#api_key,#smtp_password")!;
+  field = frame.contentDocument!.querySelector<HTMLTextAreaElement>("#api_key,#service_password")!;
   form = field.form!;
   field.focus();
 }
@@ -185,32 +185,32 @@ it("restores a prefilled baseline after native reset button activation", async (
   expect(new FormData(form).get("api_key")).toBe("sk_test_1234");
 });
 
-it("keeps the two SMTP fields independently editable, visible or masked, resettable and submittable", async () => {
-  await openCase("textarea-smtp&prefill=1");
-  const username = form.querySelector<HTMLTextAreaElement>("textarea#smtp_username")!;
-  expect(username.labels![0]!.textContent).toBe("SMTP username");
+it("keeps the two configuration fields independently editable, visible or masked, resettable and submittable", async () => {
+  await openCase("textarea-account&prefill=1");
+  const username = form.querySelector<HTMLTextAreaElement>("textarea#service_username")!;
+  expect(username.labels![0]!.textContent).toBe("Service username");
   username.dispatchEvent(
     new InputEvent("beforeinput", {
       inputType: "insertFromPaste",
-      data: "mail\r\nbox",
+      data: "dev-\r\naccount",
       cancelable: true,
     }),
   );
-  expect(username.value).toBe("mailbox");
+  expect(username.value).toBe("dev-account");
   field.select();
   insert("key");
   expect(field.value).toBe("•••");
   expect(Array.from(new FormData(form))).toEqual([
-    ["smtp_username", "mailbox"],
-    ["smtp_password", "key"],
+    ["service_username", "dev-account"],
+    ["service_password", "key"],
   ]);
   toggleReveal();
   expect(field.value).toBe("key");
-  expect(username.value).toBe("mailbox");
+  expect(username.value).toBe("dev-account");
   form.reset();
   expect(Array.from(new FormData(form))).toEqual([
-    ["smtp_username", ""],
-    ["smtp_password", "sk_test_1234"],
+    ["service_username", ""],
+    ["service_password", "sk_test_1234"],
   ]);
 });
 
