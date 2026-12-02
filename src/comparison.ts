@@ -290,8 +290,6 @@ export function initializeComparison(root: HTMLElement, onReset: () => void): vo
   const template = document.createElement("template");
   template.innerHTML = comparisonHTML;
   root.replaceChildren(template.content.cloneNode(true));
-  requiredElement<HTMLDetailsElement>("#credential-layouts").open = true;
-  renderSupportMatrix();
 
   const masked = requiredElement<HTMLInputElement>("#masked-signing-secret");
   const controller = createSecretInput(masked);

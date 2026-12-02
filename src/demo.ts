@@ -49,6 +49,8 @@ if (credentialReady) {
 }
 
 function renderComparison(module: ComparisonModule): void {
+  compatibility.open = true;
+  module.renderSupportMatrix();
   module.initializeComparison(root, () => {
     try {
       localStorage.removeItem(storageKey);

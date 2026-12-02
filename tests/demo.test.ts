@@ -218,8 +218,8 @@ describe("demo initialization", () => {
   });
 
   it("navigates browser results across solutions and behaviors with arrow keys", async () => {
-    const { initializeComparison } = await import("../src/comparison.ts");
-    initializeComparison(element<HTMLElement>("#demo-root"), () => {});
+    const { renderSupportMatrix } = await import("../src/comparison.ts");
+    renderSupportMatrix();
     const button = (row: number, solution: number, browser: number) =>
       element<HTMLButtonElement>(
         `#support-matrix tr:nth-child(${row}) td:nth-of-type(${solution}) button:nth-child(${browser})`,
@@ -249,8 +249,8 @@ describe("demo initialization", () => {
   });
 
   it("stops arrow navigation at edges and preserves Tab and modified shortcuts", async () => {
-    const { initializeComparison } = await import("../src/comparison.ts");
-    initializeComparison(element<HTMLElement>("#demo-root"), () => {});
+    const { renderSupportMatrix } = await import("../src/comparison.ts");
+    renderSupportMatrix();
     const buttons = [...document.querySelectorAll<HTMLButtonElement>(".browser-detail")];
     const first = buttons[0]!;
     const last = buttons.at(-1)!;
