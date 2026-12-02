@@ -6,6 +6,8 @@
 
 ## Decision
 
+**December 2 follow-up.** A following native password field triggered saved-login suggestions on the preceding Secret Input in all four tested macOS browsers. The one-row JS-masked textarea avoided those suggestions in the tested layouts. A separate Firefox failure on a neighboring SMTP account required changing that field as well. See the [desktop gate and editing results](before-password-gate-results.md) for the positive controls, VoiceOver measurements and remaining coverage gaps.
+
 **Corrected VoiceOver evidence:** the maintainer clarified that both CSS variants
 read actual characters in Safari. The earlier claim of concealed CSS content reading
 in all four browsers was incorrect. Chrome, Edge, and Firefox were reported to speak

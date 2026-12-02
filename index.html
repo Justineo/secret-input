@@ -115,6 +115,60 @@ field.value; // 'sk_test_123'</code></pre>
             </div>
           </template>
         </section>
+        <section id="credential-layouts" class="layout-results" aria-labelledby="layouts-title">
+          <h2 id="layouts-title" class="section-title">When a password field follows a secret</h2>
+          <p class="caption">
+            Tested December 2, 2026 on macOS 26.6.2 with a saved login and each browser’s built-in
+            password manager. Results held both inside a shared form and outside a form.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Browser</th>
+                <th scope="col">Secret Input 0.2.0</th>
+                <th scope="col">JS-masked textarea prototype</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Chrome 158 and Edge 158</th>
+                <td>
+                  Marked for autofill on load. Clicking filled the saved username and offered the
+                  account.
+                </td>
+                <td rowspan="3">
+                  Secret stayed empty on load and refresh. No credential menu on focus, typing,
+                  clearing or refocus in all four browsers.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Firefox 161</th>
+                <td>
+                  Filled the saved username on load and refresh. Offered the account on focus.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Safari 27</th>
+                <td>Offered the account on focus. No automatic write observed.</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="caption">
+            In mail-server settings, Firefox also filled an ordinary SMTP username field with the
+            website login, even with autocomplete off. Both fields stayed empty when the prototype
+            used a visible single-line textarea for the account and a masked one for the secret.
+          </p>
+          <p class="caption">
+            On all four browsers, the accessibility value and VoiceOver returned bullets when the
+            concealed textarea was refocused, including after Show and Hide. Pinyin candidates can
+            still be announced during entry. iOS Safari, Android/Gboard and third-party password
+            managers remain unverified.
+            <a
+              href="https://github.com/Justineo/secret-input/blob/main/docs/before-password-gate-results.md"
+              >Test results and settings</a
+            >
+          </p>
+        </section>
       </main>
       <footer class="site-footer">
         <a href="https://github.com/Justineo">@Justineo</a><span aria-hidden="true">·</span

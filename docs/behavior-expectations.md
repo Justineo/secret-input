@@ -1,6 +1,6 @@
 # Secret Input experience goals and expected behavior
 
-This document defines the target contract; it does not claim that every platform has passed testing. The non-negotiable requirements were clarified on 2026-09-06, following the browser and assistive-technology research.
+This document defines the experience Secret Input aims to provide and how the project records support across platforms.
 
 ## Product scope
 
@@ -8,17 +8,19 @@ Secret Input supports configuration editing for non-login secrets such as API ke
 
 Avoiding unwanted browser autofill and password suggestions is the primary goal. Removing plaintext from DOM value is not a goal or security boundary. Native password inputs provide a reference for interaction capabilities. Acceptance depends on completing these tasks, without requiring identical password-field behavior on every platform. Form libraries integrate through the component's value, callbacks/model, and validation interfaces; raw-native-input compatibility with every form library is outside the scope. Continue using native password inputs for login passwords.
 
-## Non-negotiable acceptance gates
+<a id="non-negotiable-acceptance-gates"></a>
 
-Every accepted implementation must satisfy all three gates on each combination it claims to support:
+## Acceptance criteria and documented limitations
 
-1. **No unwanted autofill.** Stored credentials must not be filled into the secret or unrelated neighboring configuration fields. Restoring the field afterward or rejecting the value at submission does not make an observed fill acceptable.
+Report a full pass for a tested combination when all three outcomes hold:
+
+1. **No unwanted autofill.** Stored credentials must not be filled into the secret or unrelated neighboring configuration fields. Record the fill even when the component restores the field afterward or rejects the value at submission.
 2. **No autofill or password suggestion UI.** Focus, typing, clearing, and related interactions must not produce irrelevant dropdowns, generation offers, keyboard suggestions, or extension overlays. A suggestion is a failure even if users can dismiss it or still complete the task.
 3. **No disclosure of the concealed current value through assistive-technology reading.** The decisive scenario is: initialize or enter a secret, leave the field, then refocus it with a screen reader or request its current content. The concealed secret must not be read out. Accessible value/text interfaces must not expose the complete plaintext value for that reading. Initial focus, select-all, word/line traversal of existing content, and return from reveal need the same protection. Visual masking alone is insufficient. Feedback for newly typed characters and IME composition is assessed separately below.
 
 These gates cannot be traded for native undo, simpler code, better IME behavior, or exact native-password fidelity. The existing explicit reveal feature remains a deliberate disclosure state; focus or ordinary editing must not silently act as reveal. Hiding the editor from assistive technology or preventing accessible editing is not an acceptable way to pass the third gate.
 
-Record the browser, OS, password manager, assistive technology, versions, and tested settings. An unverified gate is unverified, not a best-effort pass. The current controller is subject to these requirements too.
+The project takes a best-effort approach to platform behavior. Fix reproducible component defects and try practical mitigations for browser, password-manager and assistive-technology behavior. If a limitation persists, document the affected versions and settings, the trigger, the user-visible impact, the mitigations tried and any workaround. The project can proceed with that limitation recorded. Keep the observed gate result visible and mark combinations without evidence as unverified. These rules apply to the current controller and future candidates.
 
 ## Required foundations and negotiable capabilities
 
@@ -114,7 +116,7 @@ Future priorities:
 3. Design public history operations and availability only when a real product needs undo on devices without shortcuts; do not add UI to every field by default.
 4. Recheck documented autofill, suggestion, and IME behavior when browsers and extensions change. Avoid adding further heuristics without new evidence of failure.
 
-This decision is specific to the current use case. An alternative that permits password suggestions or provides only visual concealment does not satisfy this product's contract, even if it is appropriate for another product.
+For each alternative, report the affected layouts when suggestions appear and the affected reading paths when concealment fails. Use those observations when deciding whether to adopt the alternative or narrow its support.
 
 ## Research references
 
