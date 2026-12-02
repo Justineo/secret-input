@@ -19,6 +19,22 @@ function loadComparison(): Promise<ComparisonModule> {
   return (comparison ??= import("./comparison.ts"));
 }
 
+const compatibility = requiredElement<HTMLDetailsElement>("#credential-layouts");
+compatibility.addEventListener("toggle", async () => {
+  if (!compatibility.open) return;
+  try {
+    (await loadComparison()).renderSupportMatrix();
+  } catch {
+    requiredElement("#support-detail").textContent =
+      "The compatibility table could not load. Reload the page to try again.";
+  }
+});
+function openLinkedTable(): void {
+  if (location.hash === "#credential-layouts") compatibility.open = true;
+}
+window.addEventListener("hashchange", openLinkedTable);
+openLinkedTable();
+
 let credentialReady = false;
 try {
   credentialReady = localStorage.getItem(storageKey) === "true";
@@ -33,6 +49,8 @@ if (credentialReady) {
 }
 
 function renderComparison(module: ComparisonModule): void {
+  compatibility.open = true;
+  module.renderSupportMatrix();
   module.initializeComparison(root, () => {
     try {
       localStorage.removeItem(storageKey);

@@ -144,17 +144,8 @@
   overflow-wrap: anywhere;
 }
 
-.compatibility {
-  margin-block-start: 64px;
-}
-
-.compatibility-header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-6);
-  align-items: center;
-  justify-content: space-between;
-  margin-block-end: var(--space-4);
+.compatibility .legend {
+  margin-block: var(--space-4);
 }
 
 .table-wrap {
@@ -172,7 +163,7 @@
 
 .table-wrap table {
   width: 100%;
-  min-width: 72rem;
+  min-width: 74rem;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 0.875rem;
@@ -192,7 +183,7 @@
   background: transparent;
   color: var(--text);
   font-weight: 500;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .table-wrap tbody th {
@@ -257,7 +248,8 @@
   object-fit: contain;
 }
 
-.browser-caveat {
+.browser-caveat,
+.browser-unverified {
   position: relative;
   display: inline-flex;
 }
@@ -272,6 +264,23 @@
   border-radius: 50%;
   background: var(--focus);
   box-shadow: 0 0 0 1.5px var(--background);
+}
+.unverified-mark,
+.browser-unverified::after {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.browser-unverified::after {
+  content: "?";
+  position: absolute;
+  right: -2px;
+  bottom: -3px;
+  line-height: 1;
+  background: var(--background);
+}
+.browser-icon[data-support="unverified"] {
+  opacity: 0.45;
 }
 
 .browser-icon[data-support="unsupported"] {
@@ -329,15 +338,11 @@
   .case-explanation {
     grid-template-columns: 1fr;
   }
-  .compatibility-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
   .table-wrap {
     --behavior-column-width: clamp(8rem, 40vw, 10rem);
   }
   .table-wrap table {
-    min-width: 56rem;
+    min-width: 64rem;
   }
   .table-wrap :is(th, td):first-child {
     width: var(--behavior-column-width);

@@ -17,12 +17,13 @@ function requiredElement<T extends Element>(selector: string): T {
   return element;
 }
 
-type Support = "supported" | "caveats" | "unsupported";
+type Support = "supported" | "caveats" | "unsupported" | "unverified";
 type Assessment = readonly [status: Support, detail: string, ...details: string[]];
 type BrowserSupport = readonly [Assessment, Assessment, Assessment, Assessment];
 type MatrixRow = {
   label: string;
   solutions: readonly [
+    BrowserSupport,
     BrowserSupport,
     BrowserSupport,
     BrowserSupport,
@@ -59,7 +60,19 @@ const supportLabels: Record<Support, string> = {
   supported: "Supported",
   caveats: "Supported with caveats",
   unsupported: "Unsupported",
+  unverified: "Unverified",
 };
+
+const unverified = allBrowsers(
+  "unverified",
+  "This behavior has not been verified for this implementation.",
+);
+const filledOnClick =
+  "The browser marked the secret for autofill on load. Clicking filled the saved username and offered the account.";
+const clearTextarea = [
+  "supported",
+  "The textarea stayed empty on load and reload in the tested layouts.",
+] as const;
 
 const nativeValueConcealment = allBrowsers("supported", "The actual value is not read out.");
 
@@ -119,6 +132,16 @@ const supportMatrix = [
         ["caveats", "A following password field can cause a saved username to be filled on load."],
         noAutomaticFill[3],
       ],
+      [
+        clearTextarea,
+        clearTextarea,
+        [
+          "supported",
+          clearTextarea[1],
+          "Firefox filled a neighboring ordinary SMTP username input even with autocomplete off. A visible single-line textarea for the account kept both fields clear.",
+        ],
+        clearTextarea,
+      ],
     ],
   },
   {
@@ -147,6 +170,32 @@ const supportMatrix = [
         "caveats",
         "A following password field can trigger a saved-account menu on this field.",
       ),
+      allBrowsers(
+        "supported",
+        "No credential menu appeared on the textarea during focus, typing, clearing or refocus.",
+      ),
+    ],
+  },
+  {
+    label: "Avoids pairing with a following password",
+    solutions: [
+      unverified,
+      unverified,
+      unverified,
+      unverified,
+      [
+        ["unsupported", filledOnClick],
+        ["unsupported", filledOnClick],
+        [
+          "unsupported",
+          "Firefox filled the saved username on load and refresh and offered the account on focus.",
+        ],
+        ["unsupported", "Safari offered the account on focus. No automatic write was observed."],
+      ],
+      allBrowsers(
+        "supported",
+        "The secret stayed empty and offered no saved account in either layout.",
+      ),
     ],
   },
   {
@@ -157,6 +206,10 @@ const supportMatrix = [
       cssValueConcealment,
       cssValueConcealment,
       allBrowsers("supported", "The actual value is not read out."),
+      allBrowsers(
+        "supported",
+        "The accessibility value and VoiceOver returned bullets on refocus and after Show and Hide.",
+      ),
     ],
   },
   {
@@ -167,6 +220,7 @@ const supportMatrix = [
       cssClipboard,
       cssClipboard,
       allBrowsers("supported", "Copy and cut are blocked; menu items remain enabled."),
+      unverified,
     ],
   },
   {
@@ -180,6 +234,10 @@ const supportMatrix = [
         "caveats",
         "Keyboard undo/redo supported.",
         "Edit grouping and menu support may differ from native inputs.",
+      ),
+      allBrowsers(
+        "caveats",
+        "Keyboard undo and redo restored edits. Native history menus are unverified.",
       ),
     ],
   },
@@ -206,6 +264,10 @@ const supportMatrix = [
         ["supported", "Disabled via ime-mode: disabled."],
         ["caveats", "Confirmed text is committed once; composition drafts are not shown."],
       ],
+      allBrowsers(
+        "supported",
+        "Apple Pinyin committed the selected character once. VoiceOver can announce the new candidate during entry.",
+      ),
     ],
   },
   {
@@ -216,6 +278,10 @@ const supportMatrix = [
       allBrowsers("unsupported", "Recognized as a regular text field by assistive technology."),
       allBrowsers("unsupported", "Recognized as a text area by assistive technology."),
       allBrowsers("unsupported", "Recognized as a regular text field by assistive technology."),
+      allBrowsers(
+        "unsupported",
+        "Recognized as a text area, or as a text field with the explicit single-line role.",
+      ),
     ],
   },
 ] as const satisfies readonly MatrixRow[];
@@ -223,11 +289,7 @@ const supportMatrix = [
 export function initializeComparison(root: HTMLElement, onReset: () => void): void {
   const template = document.createElement("template");
   template.innerHTML = comparisonHTML;
-  for (const icon of template.content.querySelectorAll<HTMLImageElement>(".legend img")) {
-    icon.src = chromeIcon;
-  }
   root.replaceChildren(template.content.cloneNode(true));
-  renderSupportMatrix();
 
   const masked = requiredElement<HTMLInputElement>("#masked-signing-secret");
   const controller = createSecretInput(masked);
@@ -283,16 +345,14 @@ export function initializeComparison(root: HTMLElement, onReset: () => void): vo
   requiredElement<HTMLButtonElement>("#reset-demo").addEventListener("click", onReset);
 }
 
-function renderSupportMatrix(): void {
+export function renderSupportMatrix(): void {
   const body = requiredElement<HTMLTableSectionElement>("#support-matrix");
+  if (body.childElementCount) return;
+  for (const icon of document.querySelectorAll<HTMLImageElement>("#compatibility-legend img")) {
+    icon.src = chromeIcon;
+  }
   const detailOutput = requiredElement<HTMLElement>("#support-detail");
-  const solutions = [
-    "Autocomplete off",
-    "New-password",
-    "CSS masking",
-    "Textarea + CSS",
-    "Secret Input",
-  ];
+  const columns = body.closest("table")!.querySelectorAll<HTMLTableCellElement>("thead th");
   let selectedButton: HTMLButtonElement | undefined;
   let tabStop: HTMLButtonElement | undefined;
   const buttonRows: HTMLButtonElement[][] = [];
@@ -308,9 +368,8 @@ function renderSupportMatrix(): void {
 
     for (const [solutionIndex, statuses] of row.solutions.entries()) {
       const cell = document.createElement("td");
-      if (solutionIndex === row.solutions.length - 1) {
-        cell.dataset.recommended = "true";
-      }
+      const column = columns[solutionIndex + 1]!;
+      if (column.dataset.recommended) cell.dataset.recommended = "true";
 
       const group = document.createElement("span");
       group.className = "browser-support";
@@ -339,9 +398,9 @@ function renderSupportMatrix(): void {
         const columnIndex = rowButtons.length;
         rowButtons.push(button);
         button.setAttribute("aria-label", description);
-        if (status === "caveats") {
+        if (status === "unverified" || status === "caveats") {
           const marker = document.createElement("span");
-          marker.className = "browser-caveat";
+          marker.className = status === "unverified" ? "browser-unverified" : "browser-caveat";
           marker.append(icon);
           button.append(marker);
         } else {
@@ -404,7 +463,7 @@ function renderSupportMatrix(): void {
         group.append(button);
       }
 
-      group.setAttribute("aria-label", `${row.label}: ${solutions[solutionIndex]}`);
+      group.setAttribute("aria-label", `${row.label}: ${column.textContent.trim()}`);
       cell.append(group);
       tableRow.append(cell);
     }
