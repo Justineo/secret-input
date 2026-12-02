@@ -502,6 +502,3 @@ code {
 .compatibility {
   margin-block-start: 4rem;
 }
-.compatibility summary {
-  cursor: pointer;
-}

@@ -115,8 +115,12 @@ field.value; // 'sk_test_123'</code></pre>
             </div>
           </template>
         </section>
-        <details id="credential-layouts" class="compatibility">
-          <summary id="compatibility-title" class="section-title">Compatibility</summary>
+        <section
+          id="credential-layouts"
+          class="compatibility"
+          aria-labelledby="compatibility-title"
+        >
+          <h2 id="compatibility-title" class="section-title">Compatibility</h2>
           <noscript
             ><p class="caption">
               Enable JavaScript for the interactive matrix, or read the linked test report.
@@ -137,16 +141,6 @@ field.value; // 'sk_test_123'</code></pre>
               <img class="browser-icon" data-support="unsupported" width="18" height="18" alt="" />
               Unsupported
             </span>
-            <span
-              ><img
-                class="browser-icon"
-                data-support="inapplicable"
-                width="18"
-                height="18"
-                alt=""
-              />
-              Not applicable</span
-            >
           </span>
 
           <div
@@ -183,7 +177,9 @@ field.value; // 'sk_test_123'</code></pre>
             pairing row checks whether a following password makes a non-password field a target for
             saved logins or password generation. Pairing was tested on macOS 26.6.2 in Chrome 158,
             Edge 158, Firefox 161 and Safari 27, in a shared form and outside a form. Mobile
-            browsers and third-party password managers remain unverified.
+            browsers and third-party password managers remain unverified. Firefox 161 can still fill
+            a separate SMTP username input with a saved site login. Using a visible single-line
+            textarea for that account kept both configuration fields clear.
             <a
               href="https://github.com/Justineo/secret-input/blob/main/docs/before-password-gate-results.md"
               >Test results and settings</a
@@ -200,7 +196,7 @@ field.value; // 'sk_test_123'</code></pre>
               † Field recognition only. Actual-value concealment is assessed separately.
             </small>
           </p>
-        </details>
+        </section>
       </main>
       <footer class="site-footer">
         <a href="https://github.com/Justineo">@Justineo</a><span aria-hidden="true">·</span
