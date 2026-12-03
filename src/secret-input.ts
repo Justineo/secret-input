@@ -184,8 +184,8 @@ function settleReset(form: HTMLFormElement | null): void {
   const event = pendingResets.get(form);
   if (!event || event.eventPhase !== Event.NONE) return;
   pendingResets.delete(form);
-  if (!event.defaultPrevented)
-    for (const element of form.elements) controllers.get(element)?.reset();
+  if (event.defaultPrevented) return;
+  for (const element of form.elements) controllers.get(element)?.reset();
 }
 
 function handleFormReset(event: Event): void {
@@ -277,7 +277,7 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
   let valueAtCommit = value;
   let segmentedValue = value;
   let valueParts = splitGraphemes(value);
-  let displayParts = valueParts;
+  let displayParts: readonly string[] = valueParts;
 
   function getParts(): readonly string[] {
     if (segmentedValue !== value) {
@@ -380,12 +380,11 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
 
   function render(selection?: Selection): void {
     const revision = ++renderRevision;
-    getParts();
-    displayParts = valueParts;
-    const presentation = revealed ? value : MASK.repeat(displayParts.length);
+    displayParts = getParts();
     const nativeDraft = textarea && composition;
-    if (!nativeDraft && input.value !== presentation) {
-      input.value = presentation;
+    if (!nativeDraft) {
+      const presentation = revealed ? value : MASK.repeat(displayParts.length);
+      if (input.value !== presentation) input.value = presentation;
     }
     const message = customValidity || validate(value, rules);
     // A formatter can trigger an update; keep the newer validity and selection.
@@ -593,8 +592,7 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
       case "insertParagraph":
         if (textarea && !composition && !edit.isComposing) {
           render(edit);
-          commitChange();
-          input.form?.requestSubmit();
+          submitSingleLine();
         }
         return;
       case "insertCompositionText": {
@@ -710,9 +708,8 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
       render();
       return;
     }
-    // Single-line inputs use this action for Enter/implicit submission.
-    // There is no newline to insert, and canceling it can suppress submission.
     if (ownsNativeDraft(event)) return;
+    // Let text inputs perform native implicit submission on Enter.
     if (
       !textarea &&
       (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph")
@@ -727,8 +724,9 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
       pending?.source && pending.inputType === event.inputType && !pending.source.defaultPrevented
         ? pending.data
         : null;
+    const range = selection();
     const edit: Edit = {
-      ...selection(),
+      ...range,
       data: event.dataTransfer?.getData("text/plain") ?? transfer ?? event.data,
       inputType: event.inputType,
       isComposing: event.isComposing,
@@ -743,11 +741,7 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
     // Some keyboards still mutate the DOM after a canceled beforeinput.
     // Retain the rendered selection for that input opportunity, without
     // applying the same edit again or adopting the browser-written value.
-    edit.appliedSelection = {
-      start: edit.start,
-      end: edit.end,
-      direction: edit.direction ?? "none",
-    };
+    edit.appliedSelection = range;
     setPendingEdit(edit, event);
     executeEdit(edit);
     edit.appliedSelection = selection();
@@ -782,8 +776,7 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
         !isDisabled(input) &&
         !input.readOnly
       ) {
-        commitChange();
-        input.form?.requestSubmit();
+        submitSingleLine();
       }
       return;
     }
@@ -969,6 +962,11 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
     breakHistoryGroup();
     render();
     commitChange();
+  }
+
+  function submitSingleLine(): void {
+    commitChange();
+    input.form?.requestSubmit();
   }
 
   function commitChange(): void {
