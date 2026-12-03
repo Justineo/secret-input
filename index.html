@@ -173,14 +173,13 @@ field.value; // 'sk_test_123'</code></pre>
             <p>Select a browser for details.</p>
           </div>
           <p class="caption compatibility-note">
-            The autofill and suggestion rows use the Webhook URL and Signing secret form. The
-            pairing row compares the secret field alone and immediately before a password field.
+            The Secret Input column reports results for the component’s single-line textarea. The
+            autofill and suggestion rows assess the Signing secret field in the Webhook URL form.
+            The pairing row compares the secret field alone and immediately before a password field.
             Supported means the following field added no autofill or credential suggestions. Pairing
             was tested on macOS 26.6.2 in Chrome 158, Edge 158, Firefox 161 and Safari 27, in a
             shared form and outside a form. Mobile browsers and third-party password managers remain
-            unverified. Firefox 161 can fill a separate username input with a saved site login even
-            without a password input. Using a visible single-line textarea with the same username
-            label and name kept both fields clear.
+            unverified.
             <a
               href="https://github.com/Justineo/secret-input/blob/main/docs/before-password-gate-results.md"
               >Test results and settings</a
