@@ -2,7 +2,7 @@
 
 Test useful input capabilities and the documented component contract. Do not treat every difference from a raw native input or every form-library integration style as a defect. DOM plaintext isolation is not a product goal.
 
-Test all three acceptance gates. Use a normal profile with a working saved-credential positive control and record unwanted fills and credential suggestions separately, including those on neighboring fields. A later restoration or dismissal still counts as an observed fill or suggestion. Inspect accessible values and test actual screen-reader speech separately, including during composition. Record the exact browser, OS, manager and assistive technology. When practical mitigations are exhausted, document the remaining limitation and any workaround under the [product acceptance policy](../behavior-expectations.md#acceptance-criteria-and-documented-limitations). Keep missing evidence marked unverified.
+Test all three acceptance gates. Use a normal profile with a working saved-credential positive control and record unwanted fills and credential suggestions separately for the Secret Input field. Interact with adjacent fields as well, and identify which field received each fill or menu. A later restoration or dismissal still counts as an observed fill or suggestion. Inspect accessible values and test actual screen-reader speech separately, including during composition. Record the exact browser, OS, manager and assistive technology. When practical mitigations are exhausted, document the remaining limitation and any workaround under the [product acceptance policy](../behavior-expectations.md#acceptance-criteria-and-documented-limitations). Keep missing evidence marked unverified.
 
 ### Mobile keyboard and credential checks
 

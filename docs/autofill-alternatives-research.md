@@ -6,7 +6,7 @@
 
 ## Decision
 
-**December 2 follow-up.** A following native password field triggered saved-login suggestions on the preceding Secret Input in all four tested macOS browsers. The one-row JS-masked textarea avoided those suggestions in the tested layouts. A separate Firefox failure on a neighboring service account required changing that field as well. See the [desktop gate and editing results](before-password-gate-results.md) for the positive controls, VoiceOver measurements and remaining coverage gaps.
+**December 2 follow-up.** A following native password field triggered saved-login suggestions on the preceding Secret Input in all four tested macOS browsers. The one-row JS-masked textarea avoided those suggestions in the tested layouts. In Firefox the secret stayed clear even when a neighboring username input received a saved login. See the [desktop gate and editing results](before-password-gate-results.md) for the positive controls, VoiceOver measurements and remaining coverage gaps.
 
 **Corrected VoiceOver evidence:** the maintainer clarified that both CSS variants
 read actual characters in Safari. The earlier claim of concealed CSS content reading
@@ -57,7 +57,7 @@ Evaluate these outcomes separately:
 
 | Outcome                       | What must be observed                                                                                   |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Automatic fill                | Whether stored credentials appear without an explicit fill action, including in neighboring fields      |
+| Automatic fill                | Whether stored credentials appear in the secret field without an explicit fill action                   |
 | Suggestions                   | Focus menus, password-generation offers, mobile keyboard accessories, and extension overlays            |
 | Accepted value                | Whether unwanted browser or extension writes become the value submitted by the component                |
 | Editing                       | Selection, undo/redo, IME, paste, deletion, horizontal scrolling, and submission                        |

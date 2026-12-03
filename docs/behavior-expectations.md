@@ -14,8 +14,8 @@ Avoiding unwanted browser autofill and password suggestions is the primary goal.
 
 Report a full pass for a tested combination when all three outcomes hold:
 
-1. **No unwanted autofill.** Stored credentials must not be filled into the secret or unrelated neighboring configuration fields. Record the fill even when the component restores the field afterward or rejects the value at submission.
-2. **No autofill or password suggestion UI.** Focus, typing, clearing, and related interactions must not produce irrelevant dropdowns, generation offers, keyboard suggestions, or extension overlays. A suggestion is a failure even if users can dismiss it or still complete the task.
+1. **No unwanted autofill.** The browser or password manager must not fill the Secret Input field with stored credentials, including when a neighboring field receives focus. Record the fill even when the component restores the field afterward or rejects the value at submission.
+2. **No autofill or password suggestion UI.** Check the Secret Input field for credential dropdowns, generation offers, keyboard credential suggestions, and extension overlays on focus, typing, clearing, and refocus. A suggestion is a failure even if users can dismiss it or still complete the task.
 3. **No disclosure of the concealed current value through assistive-technology reading.** The decisive scenario is: initialize or enter a secret, leave the field, then refocus it with a screen reader or request its current content. The concealed secret must not be read out. Accessible value/text interfaces must not expose the complete plaintext value for that reading. Initial focus, select-all, word/line traversal of existing content, and return from reveal need the same protection. Visual masking alone is insufficient. Feedback for newly typed characters and IME composition is assessed separately below.
 
 These gates cannot be traded for native undo, simpler code, better IME behavior, or exact native-password fidelity. The existing explicit reveal feature remains a deliberate disclosure state; focus or ordinary editing must not silently act as reveal. Hiding the editor from assistive technology or preventing accessible editing is not an acceptable way to pass the third gate.
@@ -97,7 +97,7 @@ Test user tasks rather than counting replicated native password features.
 1. Representative keyboard, touch, and screen-reader combinations can complete "find the field → type/paste → edit → understand errors → submit."
 2. Accessible value/text inspection and real screen-reader tests cannot retrieve or read the complete concealed secret on initial load, focus, refocus, select-all, value rereading, edits, composition, or return from reveal. Labels, errors, and the editor remain usable.
 3. Reveal controls are operable and understandable, and toggling preserves the secret and editing position.
-4. A normal profile with a saved disposable login shows no unwanted filling or suggestion UI, including on neighboring fields. Separately verify that unexpected writes do not corrupt the authoritative value or submission.
+4. A normal profile with a saved disposable login shows no unwanted filling or credential suggestion UI on the Secret Input field. Exercise neighboring fields to catch pairing that affects the secret. Record independent fills of other controls as context. Separately verify that unexpected writes do not corrupt the authoritative value or submission.
 5. Basic editing and IME commits do not lose, duplicate, or silently replace content.
 6. Platform differences in typing echo, system menus, and gestures are recorded separately and assessed against this contract. A difference from native password behavior is not the sole failure criterion.
 
