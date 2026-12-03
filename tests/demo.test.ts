@@ -65,8 +65,8 @@ describe("demo initialization", () => {
 
   it("shows the compatibility matrix before setup and keeps the pairing evidence distinct", async () => {
     await import("../src/demo.ts");
-    const table = element("section#credential-layouts");
-    expect(table.querySelector("h2")?.textContent).toBe("Compatibility");
+    const table = element("section#compatibility");
+    expect(table.querySelector("h2")?.textContent.trim()).toBe("Compatibility");
     await vi.dynamicImportSettled();
     const status = (label: string, column: number) => {
       const row = [...table.querySelectorAll("tbody tr")].find(
