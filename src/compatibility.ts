@@ -69,16 +69,6 @@ const noAutomaticFill: BrowserSupport = [
   ["supported", "Safari requires user action to fill."],
 ];
 
-const sameSavedAccountOffer: Assessment = [
-  "supported",
-  "The field offered the same saved login on focus with or without a following password.",
-];
-
-const addedStrongPasswordOffer: Assessment = [
-  "unsupported",
-  "Safari offered a strong password when another password field followed. The field alone showed no such offer.",
-];
-
 const nativeClipboard = allBrowsers(
   "supported",
   "Copy and cut are blocked; menu items are disabled.",
@@ -90,9 +80,6 @@ const cssClipboard: BrowserSupport = [
   ["unsupported", "Copies the actual value; cut also deletes the selection."],
   ["caveats", "Copies bullets; cut also deletes the selection."],
 ];
-
-const filledOnClick =
-  "The browser marked the secret for autofill on load. Clicking filled the saved username and offered the account.";
 
 const supportMatrix = [
   {
@@ -139,51 +126,6 @@ const supportMatrix = [
       ],
       allBrowsers("supported", "No password suggestions observed."),
       allBrowsers("supported", "No password suggestions observed."),
-    ],
-  },
-  {
-    label: "Avoids pairing with a following password",
-    solutions: [
-      [
-        sameSavedAccountOffer,
-        sameSavedAccountOffer,
-        [
-          "supported",
-          "Firefox filled the saved password on load and reload with or without a following password.",
-        ],
-        addedStrongPasswordOffer,
-      ],
-      [
-        sameSavedAccountOffer,
-        sameSavedAccountOffer,
-        [
-          "supported",
-          "Firefox offered the saved login and password generation with or without a following password.",
-        ],
-        addedStrongPasswordOffer,
-      ],
-      [
-        ["unsupported", "The browser filled the saved username on interaction in both layouts."],
-        ["unsupported", "The browser filled the saved username on interaction in both layouts."],
-        [
-          "unsupported",
-          "The browser filled the saved username on load and refresh in both layouts.",
-        ],
-        addedStrongPasswordOffer,
-      ],
-      allBrowsers(
-        "supported",
-        "The textarea stayed empty and offered no credentials in either layout.",
-      ),
-      [
-        ["unsupported", filledOnClick],
-        ["unsupported", filledOnClick],
-        [
-          "unsupported",
-          "Firefox filled the saved username on load and refresh and offered the account on focus.",
-        ],
-        ["unsupported", "Safari offered the account on focus. No automatic write was observed."],
-      ],
     ],
   },
   {

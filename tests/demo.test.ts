@@ -63,7 +63,7 @@ describe("demo initialization", () => {
     expect(element<HTMLButtonElement>("#continue-setup").disabled).toBe(false);
   });
 
-  it("shows the compatibility matrix before setup and keeps the pairing evidence distinct", async () => {
+  it("shows the compatibility matrix before setup and grades autofill separately from suggestion UI", async () => {
     await import("../src/demo.ts");
     const table = element("section#compatibility");
     expect(table.querySelector("h2")?.textContent.trim()).toBe("Compatibility");
@@ -90,22 +90,9 @@ describe("demo initialization", () => {
       "Supported",
       "Unsupported",
     ]);
-    expect(status("Avoids pairing with a following password", 3)).toEqual(
-      Array(4).fill("Unsupported"),
-    );
-    for (const column of [1, 2]) {
-      expect(status("Avoids pairing with a following password", column)).toEqual([
-        "Supported",
-        "Supported",
-        "Supported",
-        "Unsupported",
-      ]);
-    }
     expect(table.querySelectorAll("#compatibility-legend > span")).toHaveLength(3);
     expect(status("No automatic autofill", 5)).toEqual(Array(4).fill("Supported"));
-    expect(status("Avoids pairing with a following password", 5)).toEqual(
-      Array(4).fill("Unsupported"),
-    );
+    expect(status("Avoids autofill UI", 5)).toEqual(Array(4).fill("Supported"));
     expect(element("#setup-username")).toBeTruthy();
     expect(document.querySelector("#masked-signing-secret")).toBeNull();
   });
@@ -210,7 +197,7 @@ describe("demo initialization", () => {
     // The saved demo and the compatibility table load independently.
     await vi.waitFor(() => {
       expect(element("#demo-root").getAttribute("aria-busy")).toBe("false");
-      expect(document.querySelectorAll("#support-matrix tr")).toHaveLength(8);
+      expect(document.querySelectorAll("#support-matrix tr")).toHaveLength(7);
     });
     expect(document.querySelector("#setup-username")).toBeNull();
     expect(document.querySelectorAll(".comparison-case")).toHaveLength(5);

@@ -18,7 +18,7 @@ Run the Vite dev server and open `/tests/manual/service-credentials.html`. The f
 
 ### Secret Input before a password field
 
-The paired-field row tests the behavior of the secret before a native password. Evaluate automatic fill on load/reload and suggestions on interaction independently in the ordinary Webhook URL / Signing secret form. The package uses a native text input (`input[type="text"]`); the textarea prototype results remain documented for historical comparison.
+The following-password fixture documents a known layout limitation. Evaluate automatic fill on load/reload and suggestions on interaction independently in the ordinary Webhook URL / Signing secret form. The package uses a native text input (`input[type="text"]`); the textarea prototype results remain documented for historical comparison.
 
 Serve `/tests/manual/following-password.html` from the Vite dev server. Save a disposable credential for that origin in an isolated browser profile. Open each variant in a fresh tab, observe both fields on load, then click the API key. Inspect autofill styling and suggestions independently from the submitted value. In Chrome, open `chrome://password-manager-internals` before the fixture to see the selected username element. The ordinary text field in `?native` is the positive control.
 
@@ -39,7 +39,7 @@ In the default case Chrome identified `api_key` as the username, marked both fie
 
 Use [the pairing matrix fixture](../../tests/manual/pairing.html?kind=secret) or [the manual before-password fixture](../../tests/manual/before-password.html) to verify the current text-input controller in same-form, unowned, and service-credential layouts. Measure both fields on load and reload before interacting, verify focus menus in browser UI, and record actual screen-reader speech separately from accessibility values. See the [desktop results and historical textarea comparison](../before-password-gate-results.md).
 
-The website has one Compatibility table. It is always visible on the setup screen and after setup. Its `#compatibility` anchor works without a toggle. Load its results independently of the interactive comparison fields. Keep the following-password layout as a behavior row. Use one Secret Input column. The ordinary layout supplies the automatic-fill and suggestion rows. The pairing row uses the same-form and form-less layouts with a following password and a standalone control to distinguish intrinsic credential UI.
+The website has one Compatibility table. It is always visible on the setup screen and after setup. Its `#compatibility` anchor works without a toggle. Load its results independently of the interactive comparison fields. Use one Secret Input column. The ordinary layout supplies the automatic-fill and suggestion rows. Document following-password observations with the layout limitation in the integration guidance.
 
 ### Controller and adapter regressions
 
