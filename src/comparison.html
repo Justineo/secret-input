@@ -235,11 +235,11 @@
         <dl class="case-spec caption">
           <div>
             <dt>Type</dt>
-            <dd><code>textarea rows="1"</code></dd>
+            <dd><code>text</code></dd>
           </div>
           <div>
             <dt>Setup</dt>
-            <dd><code>createSecretInput(textarea)</code></dd>
+            <dd><code>createSecretInput(input)</code></dd>
           </div>
         </dl>
       </header>
@@ -248,8 +248,8 @@
           <div>
             <dt>Why use it</dt>
             <dd>
-              Keeps the real value in controller state and puts bullets in a single-line textarea.
-              Browser-written values cannot overwrite the application’s secret. The textarea and
+              Keeps the real value in controller state and puts bullets in a text input.
+              Browser-written values cannot overwrite the application’s secret. Text inputs and
               autofill opt-out hints also reduce irrelevant password UI.
             </dd>
           </div>
@@ -258,6 +258,7 @@
             <dd>
               Keyboard undo/redo is supported, but history grouping and native menu support can
               differ from native inputs. The accessible value is masked, with text-field semantics.
+              A following native password field can make the browser treat this field as a username.
               <a href="#compatibility">See the browser results.</a>
             </dd>
           </div>
@@ -269,14 +270,14 @@
           </div>
           <div class="field">
             <label class="label" for="masked-signing-secret">Signing secret</label>
-            <textarea
+            <input
               id="masked-signing-secret"
-              rows="1"
+              type="text"
               autocomplete="off"
               autocapitalize="off"
               autocorrect="off"
               spellcheck="false"
-            ></textarea>
+            />
           </div>
         </form>
       </div>

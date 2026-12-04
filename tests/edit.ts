@@ -5,7 +5,7 @@ export function historyShortcut(redo = false): string {
 }
 
 export function beforeInput(
-  input: HTMLInputElement | HTMLTextAreaElement,
+  input: HTMLInputElement,
   inputType: string,
   data: string | null = null,
   cancelable = true,
@@ -21,7 +21,7 @@ export function beforeInput(
   return event;
 }
 
-export function insertText(input: HTMLInputElement | HTMLTextAreaElement, text: string): void {
+export function insertText(input: HTMLInputElement, text: string): void {
   input.setSelectionRange(input.value.length, input.value.length);
   beforeInput(input, "insertText", text);
 }
@@ -35,7 +35,7 @@ export function formDataFor(form: HTMLFormElement): FormData {
 }
 
 export function composition(
-  input: HTMLInputElement | HTMLTextAreaElement,
+  input: HTMLInputElement,
   type: "compositionend" | "compositionstart",
   data = "",
 ): void {

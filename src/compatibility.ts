@@ -91,6 +91,9 @@ const cssClipboard: BrowserSupport = [
   ["caveats", "Copies bullets; cut also deletes the selection."],
 ];
 
+const filledOnClick =
+  "The browser marked the secret for autofill on load. Clicking filled the saved username and offered the account.";
+
 const supportMatrix = [
   {
     label: "No automatic autofill",
@@ -110,7 +113,7 @@ const supportMatrix = [
       noAutomaticFill,
       noAutomaticFill,
       noAutomaticFill,
-      allBrowsers("supported", "The secret stayed empty on initial load and reload."),
+      noAutomaticFill,
     ],
   },
   {
@@ -135,10 +138,7 @@ const supportMatrix = [
         ["unsupported", "The secret field shows password suggestions on focus."],
       ],
       allBrowsers("supported", "No password suggestions observed."),
-      allBrowsers(
-        "supported",
-        "No credential menu appeared on the textarea during focus, typing, clearing or refocus.",
-      ),
+      allBrowsers("supported", "No password suggestions observed."),
     ],
   },
   {
@@ -175,10 +175,15 @@ const supportMatrix = [
         "supported",
         "The textarea stayed empty and offered no credentials in either layout.",
       ),
-      allBrowsers(
-        "supported",
-        "The secret stayed empty and offered no credentials in either layout.",
-      ),
+      [
+        ["unsupported", filledOnClick],
+        ["unsupported", filledOnClick],
+        [
+          "unsupported",
+          "Firefox filled the saved username on load and refresh and offered the account on focus.",
+        ],
+        ["unsupported", "Safari offered the account on focus. No automatic write was observed."],
+      ],
     ],
   },
   {
@@ -188,10 +193,7 @@ const supportMatrix = [
       nativeValueConcealment,
       cssValueConcealment,
       cssValueConcealment,
-      allBrowsers(
-        "supported",
-        "The accessibility value and VoiceOver returned bullets on refocus and after Show and Hide.",
-      ),
+      allBrowsers("supported", "The actual value is not read out."),
     ],
   },
   {
@@ -201,10 +203,7 @@ const supportMatrix = [
       nativeClipboard,
       cssClipboard,
       cssClipboard,
-      allBrowsers(
-        "supported",
-        "Concealed copy and cut preserved the clipboard and the secret. Revealing enabled both operations.",
-      ),
+      allBrowsers("supported", "Copy and cut are blocked; menu items remain enabled."),
     ],
   },
   {
@@ -216,7 +215,8 @@ const supportMatrix = [
       allBrowsers("supported", "Native undo/redo."),
       allBrowsers(
         "caveats",
-        "Keyboard undo and redo restored edits. The native Edit menu did not traverse the controller history.",
+        "Keyboard undo/redo supported.",
+        "Edit grouping and menu support may differ from native inputs.",
       ),
     ],
   },
@@ -237,10 +237,12 @@ const supportMatrix = [
         ["supported", "Disabled via ime-mode: disabled."],
         ["unsupported", "IME remains active; composition drafts are not filtered."],
       ],
-      allBrowsers(
-        "supported",
-        "Apple Pinyin committed the selected character once. VoiceOver can announce the new candidate during entry.",
-      ),
+      [
+        ["supported", "Prewarmed with two mask characters to disable IME, even while empty."],
+        ["caveats", "Confirmed text is committed once; composition drafts are not shown."],
+        ["supported", "Disabled via ime-mode: disabled."],
+        ["caveats", "Confirmed text is committed once; composition drafts are not shown."],
+      ],
     ],
   },
   {
@@ -250,7 +252,7 @@ const supportMatrix = [
       nativePasswordRecognition,
       allBrowsers("unsupported", "Recognized as a regular text field by assistive technology."),
       allBrowsers("unsupported", "Recognized as a text area by assistive technology."),
-      allBrowsers("unsupported", "Recognized as a single-line text field by assistive technology."),
+      allBrowsers("unsupported", "Recognized as a regular text field by assistive technology."),
     ],
   },
 ] as const satisfies readonly MatrixRow[];

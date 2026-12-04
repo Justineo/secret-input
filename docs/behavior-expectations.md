@@ -61,7 +61,7 @@ Hiding is a presentation capability that reduces exposure, not a security bounda
 
 ## Typing feedback expectations
 
-The single-line textarea does not establish native protected-field semantics. Operating-system key echo, soft-keyboard exploration, and IME feedback therefore require actual assistive-technology tests. Distinguish immediate feedback about newly entered input from refocusing or reading the stored value. The latter must not disclose the concealed secret, including through word/line traversal or select-all reading.
+The native text input does not establish native protected-field semantics. Operating-system key echo, soft-keyboard exploration, and IME feedback therefore require actual assistive-technology tests. Distinguish immediate feedback about newly entered input from refocusing or reading the stored value. The latter must not disclose the concealed secret, including through word/line traversal or select-all reading.
 
 The component should:
 
@@ -105,7 +105,7 @@ Choose coverage based on target users' platforms and record exact versions and u
 
 ## Current tradeoffs and future work
 
-For non-login configuration involving API keys, tokens, and signing keys, retain the current approach: one authoritative value, a native single-line textarea, and bullet presentation. The existing Safari comparison reports password suggestions for CSS masking and none for the controller approach. This observed autofill difference supports retaining the current controller; DOM plaintext isolation is not the reason. New evidence may justify a simpler editing implementation. Do not expand it into a general editor to match every native password feature.
+For non-login configuration involving API keys, tokens, and signing keys, retain the native text input approach: one authoritative value, a native `input[type="text"]`, and bullet presentation. The existing Safari comparison reports password suggestions for CSS masking and none for the controller approach in standalone configuration forms. Avoiding single-line textarea emulation preserves native styling, form integration, and Enter implicit submission, while documenting the following-password pairing limitation and its layout workarounds. New evidence may justify a simpler editing implementation. Do not expand it into a general editor to match every native password feature.
 
 Acceptable differences include permitting IME with correct composition handling, controller history differing from native history, ordinary text-field accessibility semantics, and editing masked content by grapheme. Document each separately. A best-effort label does not excuse input corruption or remove the need to verify the three gates.
 

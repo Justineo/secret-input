@@ -380,4 +380,22 @@ describe("secret-state history", () => {
     beforeInput(input, "historyRedo");
     expect(snapshot(field)).toEqual(after);
   });
+
+  it("bounds undo history depth to prevent unbounded memory growth", () => {
+    const field = createInput("");
+    const { input } = field;
+    for (let index = 0; index < 210; index += 1) {
+      beforeInput(input, "insertFromPaste", "a");
+    }
+    expect(field.value.length).toBe(210);
+    let undone = 0;
+    while (true) {
+      const before = field.value;
+      beforeInput(input, "historyUndo");
+      if (field.value === before) break;
+      undone += 1;
+    }
+    expect(undone).toBe(200);
+    expect(field.value.length).toBe(10);
+  });
 });

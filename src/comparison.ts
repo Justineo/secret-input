@@ -18,7 +18,7 @@ export function initializeComparison(root: HTMLElement, onReset: () => void): vo
   template.innerHTML = comparisonHTML;
   root.replaceChildren(template.content.cloneNode(true));
 
-  const masked = requiredElement<HTMLTextAreaElement>("#masked-signing-secret");
+  const masked = requiredElement<HTMLInputElement>("#masked-signing-secret");
   const controller = createSecretInput(masked);
   const textarea = requiredElement<HTMLTextAreaElement>("#textarea-signing-secret");
   const textareaStatus = requiredElement<HTMLElement>("#textarea-status");

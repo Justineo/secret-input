@@ -36,9 +36,7 @@
       form.append(label, field, document.createElement("br"));
       return field;
     }
-    const field = document.createElement(
-      kind === "secret" || kind === "css-textarea" ? "textarea" : "input",
-    );
+    const field = document.createElement(kind === "css-textarea" ? "textarea" : "input");
     if (field.localName === "input")
       field.type = kind === "off" || kind === "new-password" ? "password" : "text";
     else {

@@ -26,7 +26,7 @@ export interface ValidationRules {
 type Failure = Pick<ValidationMessageContext, "type" | "defaultMessage">;
 
 export function createValidation(
-  input: HTMLInputElement | HTMLTextAreaElement,
+  input: HTMLInputElement,
 ): (value: string, rules: ValidationRules) => string {
   let validator: HTMLInputElement | undefined;
   let previous: readonly unknown[] | undefined;

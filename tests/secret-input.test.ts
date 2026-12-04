@@ -1460,4 +1460,38 @@ describe("createSecretInput", () => {
     beforeInput(input, "insertText", "fresh");
     expect(field.value).toBe("fresh");
   });
+
+  it("settles a pending form reset before capturing paste selection", () => {
+    const { form, input } = createFormInput();
+    const field = createSecretInput(input, { value: "ab" });
+    beforeInput(input, "insertText", "cd");
+    expect(field.value).toBe("abcd");
+
+    form.reset();
+    // Paste immediately before the reset microtask runs.
+    const paste = new Event("paste", { cancelable: true });
+    Object.defineProperty(paste, "clipboardData", { value: { getData: () => "X" } });
+    input.dispatchEvent(paste);
+    input.dispatchEvent(new InputEvent("input", { inputType: "insertFromPaste" }));
+    expect(field.value).toBe("abX");
+  });
+
+  it("projects FormData and settles reset when form controls clobber form properties", async () => {
+    const { form, input } = createFormInput("token");
+    for (const name of ["localName", "namespaceURI", "elements", "addEventListener"]) {
+      const hidden = document.createElement("input");
+      hidden.type = "hidden";
+      hidden.name = name;
+      hidden.value = name;
+      form.prepend(hidden);
+    }
+    const field = createSecretInput(input, { value: "seed" });
+    beforeInput(input, "insertText", "!");
+    expect(formDataFor(form).get("token")).toBe("seed!");
+
+    form.reset();
+    await Promise.resolve();
+    expect(field.value).toBe("seed");
+    expect(formDataFor(form).get("token")).toBe("seed");
+  });
 });

@@ -1,10 +1,20 @@
 import {
+  getController,
+  installFormHandlers,
+  isDisabled,
+  registerController,
+  settleReset,
+} from "./form.ts";
+import type { ManagedField } from "./form.ts";
+import {
   graphemeIndexAtOffset,
   nextWordBoundary,
   offsetAtGraphemeIndex,
   previousWordBoundary,
   splitGraphemes,
 } from "./graphemes.ts";
+import { createHistory, historyInputType } from "./history.ts";
+import type { Selection } from "./history.ts";
 import { passwordManagerAttributes } from "./password-manager.ts";
 import { createValidation } from "./validation.ts";
 import type { ValidationRules } from "./validation.ts";
@@ -13,6 +23,10 @@ const MASK = "•";
 
 function sanitize(value: string): string {
   return value.replace(/[\r\n]/gu, "");
+}
+
+function normalizeValue(value: string | undefined): string {
+  return sanitize(String(value ?? ""));
 }
 
 export function redact(value: string): string {
@@ -32,9 +46,8 @@ export interface SecretInputOptions extends ValidationRules {
   customValidity?: string | undefined;
 }
 
-type Editor = HTMLInputElement | HTMLTextAreaElement;
-export interface SecretInputController<T extends Editor = HTMLInputElement> {
-  readonly input: T;
+export interface SecretInputController {
+  readonly input: HTMLInputElement;
   /** Authoritative secret; input.value is presentation only. */
   readonly value: string;
   readonly defaultValue: string;
@@ -42,6 +55,25 @@ export interface SecretInputController<T extends Editor = HTMLInputElement> {
   /** Apply a synchronous patch. Omitted keys are unchanged; undefined clears a setting. */
   update(options: SecretInputOptions): void;
 }
+
+interface Edit extends Selection {
+  isComposing?: boolean;
+  data: string | null;
+  inputType: string;
+}
+
+interface AppliedOperation {
+  readonly kind: "applied";
+  readonly inputType: string;
+  selection: Selection;
+}
+
+type PendingOperation =
+  | { kind: "transfer"; edit: Edit; source: Event }
+  | { kind: "deferred"; edit: Edit }
+  | AppliedOperation;
+
+interface Controller extends SecretInputController, ManagedField {}
 
 function validateLengths({ minLength, maxLength }: ValidationRules): void {
   for (const length of [minLength, maxLength]) {
@@ -51,170 +83,7 @@ function validateLengths({ minLength, maxLength }: ValidationRules): void {
   }
 }
 
-interface Selection {
-  direction?: "forward" | "backward" | "none";
-  end: number;
-  start: number;
-}
-
-interface Snapshot extends Selection {
-  value: string;
-}
-
-interface Edit extends Selection {
-  appliedSelection?: Selection;
-  isComposing?: boolean;
-  source?: Event;
-  data: string | null;
-  inputType: string;
-}
-
-interface HistoryEntry {
-  readonly before: Snapshot;
-  after: Snapshot;
-  readonly inputType: string;
-}
-
-interface Controller<T extends Editor = Editor> extends SecretInputController<T> {
-  reset(): void;
-}
-
-const controllers = new WeakMap<Element, Controller>();
-const directionMarkers = new WeakMap<Element, string>();
-const pendingResets = new WeakMap<HTMLFormElement, Event>();
-const installedRoots = new WeakSet<Node>();
-const handledFormEvents = new WeakSet<Event>();
-
-function isFormDataEvent(event: Event): event is FormDataEvent {
-  return "formData" in event;
-}
-
-function isForm(target: EventTarget | null): target is HTMLFormElement {
-  const element = target as Element | null;
-  return element?.localName === "form" && element.namespaceURI === "http://www.w3.org/1999/xhtml";
-}
-
-function installFormHandlers(input: Editor): void {
-  for (const root of [input.ownerDocument, input.getRootNode(), input.form]) {
-    if (root) {
-      installRootHandlers(root);
-    }
-  }
-}
-
-// Count native entries only to locate managed fields; keep their values, files,
-// and order from the browser's FormData rather than serializing the form again.
-function entryCount(element: Element): number {
-  if (element.matches(":disabled") || element.closest("datalist")) return 0;
-  if (element.localName === "textarea") return 1;
-  if (element.localName === "select") {
-    return Array.from((element as HTMLSelectElement).selectedOptions).filter(
-      (option) => !option.matches(":disabled"),
-    ).length;
-  }
-  if (element.localName !== "input") return 0;
-  const input = element as HTMLInputElement;
-  switch (input.type) {
-    case "button":
-    case "reset":
-    case "submit":
-    case "image":
-      return 0;
-    case "checkbox":
-    case "radio":
-      return Number(input.checked);
-    case "file":
-      return Math.max(input.files?.length ?? 0, 1);
-    default:
-      return 1;
-  }
-}
-
-function installRootHandlers(root: Node): void {
-  if (installedRoots.has(root)) return;
-  installedRoots.add(root);
-  root.addEventListener("formdata", handleFormData, true);
-  root.addEventListener("reset", handleFormReset, true);
-}
-
-function handleFormData(event: Event): void {
-  if (!isFormDataEvent(event) || !isForm(event.target) || handledFormEvents.has(event)) {
-    return;
-  }
-
-  handledFormEvents.add(event);
-  const byName = new Map<string, (Controller | undefined)[]>();
-  const marked = new Map<string, Controller>();
-  for (const element of event.target.elements) {
-    const name = element.getAttribute("name");
-    if (!name) continue;
-    const count = entryCount(element);
-    if (!count) continue;
-    const group = byName.get(name) ?? [];
-    const controller = controllers.get(element);
-    const marker = directionMarkers.get(element);
-    if (marker && controller) marked.set(marker, controller);
-    for (let index = 0; index < count; index++) group.push(controller);
-    byName.set(name, group);
-  }
-
-  for (const [name, group] of byName) {
-    if (!group.some(Boolean) || event.formData.getAll(name).length !== group.length) {
-      // Submitters, dirname, custom elements, and earlier formdata listeners
-      // must use separate names: their entries cannot be mapped to inputs.
-      byName.delete(name);
-    }
-  }
-  if (!byName.size && !marked.size) return;
-
-  const entries = Array.from(event.formData, ([name, value]) => {
-    const controller = byName.get(name)?.shift();
-    return [name, controller?.value ?? value] as const;
-  });
-  for (const name of new Set(event.formData.keys())) event.formData.delete(name);
-  for (const [index, [name, value]] of entries.entries()) {
-    if (marked.has(name)) continue;
-    const field = marked.get(entries[index + 1]?.[0] ?? "");
-    event.formData.append(name, field?.input.name === name ? field.value : value);
-  }
-}
-
-function settleReset(form: HTMLFormElement | null): void {
-  if (!form) return;
-  const event = pendingResets.get(form);
-  if (!event || event.eventPhase !== Event.NONE) return;
-  pendingResets.delete(form);
-  if (event.defaultPrevented) return;
-  for (const element of form.elements) controllers.get(element)?.reset();
-}
-
-function handleFormReset(event: Event): void {
-  if (!isForm(event.target) || handledFormEvents.has(event)) {
-    return;
-  }
-
-  handledFormEvents.add(event);
-  const form = event.target;
-  settleReset(form);
-  pendingResets.set(form, event);
-  const finishReset = (): void => {
-    // Native activation can run microtasks between reset listeners. Wait for
-    // dispatch and the browser's own reset before restoring secret state.
-    if (event.eventPhase !== Event.NONE) {
-      setTimeout(finishReset, 0);
-      return;
-    }
-
-    settleReset(form);
-  };
-  queueMicrotask(finishReset);
-}
-
-function isDisabled(input: Editor): boolean {
-  return input.disabled || input.matches(":disabled");
-}
-
-function setDefaultAttribute(input: Editor, name: string, value: string): void {
+function setDefaultAttribute(input: HTMLInputElement, name: string, value: string): void {
   if (!input.hasAttribute(name)) {
     input.setAttribute(name, value);
   }
@@ -228,56 +97,40 @@ function collapsed(position: number): Selection {
   return { start: position, end: position };
 }
 
-function historyInputType(
-  event: KeyboardEvent,
-  key: string,
-  platform: string,
-): "historyRedo" | "historyUndo" | undefined {
-  const apple = /Mac|iPhone|iPad|iPod/.test(platform);
-  if (apple ? !event.metaKey : !event.ctrlKey) return;
-  // Preserve Latin layout mappings (e.g. QWERTZ). Other layouts can put
-  // marks on Y or punctuation on Shift+Z. Named keys such as Dead stay native.
-  const usePhysicalKey =
-    !/\p{Script=Latin}/u.test(key) &&
-    (/^[\p{Letter}\p{Mark}]$/u.test(key) || (event.shiftKey && /^[\p{P}\p{S}]$/u.test(key)));
-  if (usePhysicalKey ? event.code === "KeyZ" : key === "z") {
-    return event.shiftKey ? "historyRedo" : "historyUndo";
-  }
-  if (!apple && !event.shiftKey && (usePhysicalKey ? event.code === "KeyY" : key === "y")) {
-    return "historyRedo";
-  }
+function getPlatform(view: Window | null): string {
+  const nav = view?.navigator as
+    | (Navigator & { readonly userAgentData?: { readonly platform?: string } })
+    | undefined;
+  return nav?.userAgentData?.platform || nav?.platform || "";
 }
 
-function createController<T extends Editor>(input: T, options: SecretInputOptions): Controller<T> {
-  const textarea = input.localName === "textarea";
-  let previousMaskStyle = "";
+function createController(input: HTMLInputElement, options: SecretInputOptions): Controller {
+  const history = createHistory();
+  const validate = createValidation(input);
+
   let composition: Selection | undefined;
   let canceledCompositionRange: Selection | undefined;
   let customValidity = String(options.customValidity ?? "");
-  let defaultValue = sanitize(String(options.defaultValue ?? options.value ?? ""));
+  let defaultValue = normalizeValue(options.defaultValue ?? options.value);
   let dirtySinceCommit = false;
   let dispatchingChange: Event | undefined;
   let dispatchingInput: InputEvent | undefined;
-  let historyGroup: HistoryEntry | undefined;
-  let pendingEdit: Edit | undefined;
+  let pendingOperation: PendingOperation | undefined;
   let revealed = options.revealed ?? false;
   let renderRevision = 0;
-  const redoStack: HistoryEntry[] = [];
   let skipCompositionCommit = false;
-  const undoStack: HistoryEntry[] = [];
-  let value = sanitize(String(options.value ?? options.defaultValue ?? ""));
+  let value = normalizeValue(options.value ?? options.defaultValue);
+  let valueAtCommit = value;
+  let segmentedValue = value;
+  let valueParts = splitGraphemes(value);
+
   const rules: ValidationRules = {
     pattern: options.pattern,
     minLength: options.minLength,
     maxLength: options.maxLength,
     validationMessages: options.validationMessages,
   };
-  const validate = createValidation(input);
   input.required = options.required ?? false;
-  let valueAtCommit = value;
-  let segmentedValue = value;
-  let valueParts = splitGraphemes(value);
-  let displayParts: readonly string[] = valueParts;
 
   function getParts(): readonly string[] {
     if (segmentedValue !== value) {
@@ -287,69 +140,15 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
     return valueParts;
   }
 
-  function update(options: SecretInputOptions): void {
-    validateLengths(options);
-    settleReset(input.form);
-    const currentSelection = selection();
-    const nextValue = "value" in options ? sanitize(String(options.value ?? "")) : value;
-    const nextRevealed = "revealed" in options ? Boolean(options.revealed) : revealed;
-    const valueChanged = nextValue !== value;
-    if (valueChanged) {
-      clearPendingInput();
-      clearHistory();
-      value = nextValue;
-      valueAtCommit = value;
-      dirtySinceCommit = false;
-    } else if (nextRevealed !== revealed) {
-      clearPendingInput();
-      historyGroup = undefined;
-    }
-    revealed = nextRevealed;
-    if ("defaultValue" in options) defaultValue = sanitize(String(options.defaultValue ?? ""));
-    if ("required" in options) input.required = options.required ?? false;
-    if ("customValidity" in options) customValidity = String(options.customValidity ?? "");
-    if ("pattern" in options) rules.pattern = options.pattern;
-    if ("minLength" in options) rules.minLength = options.minLength;
-    if ("maxLength" in options) rules.maxLength = options.maxLength;
-    if ("validationMessages" in options) rules.validationMessages = options.validationMessages;
-    installFormHandlers(input);
-    render(valueChanged ? collapsed(getParts().length) : currentSelection);
+  function presentation(): string {
+    return revealed ? value : MASK.repeat(getParts().length);
   }
-
-  const editor: HTMLElement = input;
-  editor.addEventListener("beforeinput", handleBeforeInput);
-  editor.addEventListener("keydown", handleKeyDown);
-  editor.addEventListener("keypress", handleKeyPress);
-  editor.addEventListener("input", handleNativeInput, true);
-  editor.addEventListener("change", handleNativeChange, true);
-  editor.addEventListener("copy", preventExport);
-  editor.addEventListener("cut", preventExport);
-  editor.addEventListener("paste", handlePaste);
-  editor.addEventListener("pointerdown", handlePointerDown);
-  editor.addEventListener("select", handleSelectionChange);
-  editor.addEventListener("selectionchange", handleSelectionChange);
-  editor.addEventListener("dragstart", preventExport);
-  editor.addEventListener("drop", handleDrop);
-  editor.addEventListener("compositionstart", handleCompositionStart);
-  editor.addEventListener("compositionend", handleCompositionEnd);
-  editor.addEventListener("focus", handleFocus);
-  editor.addEventListener("blur", handleBlur);
-
-  render();
 
   function clearPendingInput(): void {
-    if (textarea && composition && !revealed)
-      input.style.setProperty("-webkit-text-security", previousMaskStyle);
     composition = undefined;
     canceledCompositionRange = undefined;
-    pendingEdit = undefined;
+    pendingOperation = undefined;
     skipCompositionCommit = false;
-  }
-
-  function clearHistory(): void {
-    historyGroup = undefined;
-    undoStack.length = 0;
-    redoStack.length = 0;
   }
 
   function reset(): void {
@@ -357,17 +156,47 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
     value = defaultValue;
     render(collapsed(getParts().length));
     valueAtCommit = value;
-    clearHistory();
+    history.clear();
     dirtySinceCommit = false;
   }
 
+  function update(patch: SecretInputOptions): void {
+    validateLengths(patch);
+    settleReset(input.form);
+    const currentSelection = selection();
+    const nextValue = "value" in patch ? normalizeValue(patch.value) : value;
+    const nextRevealed = "revealed" in patch ? Boolean(patch.revealed) : revealed;
+    const valueChanged = nextValue !== value;
+    if (valueChanged) {
+      clearPendingInput();
+      history.clear();
+      value = nextValue;
+      valueAtCommit = value;
+      dirtySinceCommit = false;
+    } else if (nextRevealed !== revealed) {
+      clearPendingInput();
+      history.breakGroup();
+    }
+    revealed = nextRevealed;
+    if ("defaultValue" in patch) defaultValue = normalizeValue(patch.defaultValue);
+    if ("required" in patch) input.required = patch.required ?? false;
+    if ("customValidity" in patch) customValidity = String(patch.customValidity ?? "");
+    if ("pattern" in patch) rules.pattern = patch.pattern;
+    if ("minLength" in patch) rules.minLength = patch.minLength;
+    if ("maxLength" in patch) rules.maxLength = patch.maxLength;
+    if ("validationMessages" in patch) rules.validationMessages = patch.validationMessages;
+    installFormHandlers(input);
+    render(valueChanged ? collapsed(getParts().length) : currentSelection);
+  }
+
   function selection(): Selection {
-    const length = getParts().length;
+    const parts = getParts();
+    const length = parts.length;
     const startOffset = input.selectionStart ?? length;
     const endOffset = input.selectionEnd ?? startOffset;
-    const start = revealed ? graphemeIndexAtOffset(displayParts, startOffset) : startOffset;
+    const start = revealed ? graphemeIndexAtOffset(parts, startOffset) : startOffset;
     const end = revealed
-      ? graphemeIndexAtOffset(displayParts, endOffset, endOffset > startOffset)
+      ? graphemeIndexAtOffset(parts, endOffset, endOffset > startOffset)
       : endOffset;
     const safeStart = clamp(start, 0, length);
 
@@ -378,14 +207,10 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
     };
   }
 
-  function render(selection?: Selection): void {
+  function render(targetSelection?: Selection): void {
     const revision = ++renderRevision;
-    displayParts = getParts();
-    const nativeDraft = textarea && composition;
-    if (!nativeDraft) {
-      const presentation = revealed ? value : MASK.repeat(displayParts.length);
-      if (input.value !== presentation) input.value = presentation;
-    }
+    const nextPresentation = presentation();
+    if (input.value !== nextPresentation) input.value = nextPresentation;
     const message = customValidity || validate(value, rules);
     // A formatter can trigger an update; keep the newer validity and selection.
     if (revision !== renderRevision) return;
@@ -399,27 +224,32 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
       input.setCustomValidity(message);
     }
 
-    if (selection && !nativeDraft) {
-      if (pendingEdit?.appliedSelection) {
-        pendingEdit.appliedSelection = {
-          start: selection.start,
-          end: selection.end,
-          direction: selection.direction ?? "none",
+    if (targetSelection) {
+      if (pendingOperation?.kind === "applied") {
+        // Keep applied selection in sync before renderSelection triggers
+        // synchronous selectionchange listeners in some environments.
+        pendingOperation.selection = {
+          start: targetSelection.start,
+          end: targetSelection.end,
+          direction: targetSelection.direction ?? "none",
         };
       }
-      renderSelection(selection);
+      renderSelection(targetSelection);
     }
   }
 
-  function renderSelection(selection: Selection): void {
-    const start = revealed ? offsetAtGraphemeIndex(displayParts, selection.start) : selection.start;
-    const end = revealed ? offsetAtGraphemeIndex(displayParts, selection.end) : selection.end;
+  function renderSelection(targetSelection: Selection): void {
+    const parts = getParts();
+    const start = revealed
+      ? offsetAtGraphemeIndex(parts, targetSelection.start)
+      : targetSelection.start;
+    const end = revealed ? offsetAtGraphemeIndex(parts, targetSelection.end) : targetSelection.end;
     if (
       input.selectionStart !== start ||
       input.selectionEnd !== end ||
-      input.selectionDirection !== (selection.direction ?? "none")
+      input.selectionDirection !== (targetSelection.direction ?? "none")
     ) {
-      input.setSelectionRange(start, end, selection.direction);
+      input.setSelectionRange(start, end, targetSelection.direction);
     }
   }
 
@@ -449,7 +279,7 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
     // Reject an insertion that cannot contribute any text. It must not turn
     // into a deletion of the selection or move the next edit to another range.
     if (insertedText && !inserted) {
-      breakHistoryGroup();
+      history.breakGroup();
       render(edit);
       return;
     }
@@ -461,38 +291,21 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
     const nextCaret = graphemeIndexAtOffset(nextParts, nextOffset, true);
 
     if (nextValue === value) {
-      breakHistoryGroup();
+      history.breakGroup();
       render(collapsed(nextCaret));
       return;
     }
 
-    const groupable =
-      inputType === "insertText" ||
-      inputType === "deleteContentBackward" ||
-      inputType === "deleteContentForward";
-    const after = { value: nextValue, ...collapsed(nextCaret) };
-    if (
-      groupable &&
-      edit.start === edit.end &&
-      historyGroup?.inputType === inputType &&
-      edit.start === historyGroup.after.start
-    ) {
-      historyGroup.after = after;
-    } else {
-      const entry: HistoryEntry = {
-        before: {
-          value,
-          start: edit.start,
-          end: edit.end,
-          direction: edit.direction ?? "none",
-        },
-        after,
-        inputType,
-      };
-      undoStack.push(entry);
-      historyGroup = groupable ? entry : undefined;
-    }
-    redoStack.length = 0;
+    history.record(
+      inputType,
+      {
+        value,
+        start: edit.start,
+        end: edit.end,
+        direction: edit.direction ?? "none",
+      },
+      { value: nextValue, ...collapsed(nextCaret) },
+    );
 
     value = nextValue;
     segmentedValue = value;
@@ -520,25 +333,19 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
   }
 
   function traverseHistory(inputType: "historyUndo" | "historyRedo", edit: Edit): void {
-    breakHistoryGroup();
-    pendingEdit = undefined;
+    history.breakGroup();
+    pendingOperation = undefined;
     if (composition || edit.isComposing || isDisabled(input) || input.readOnly) {
       render();
       return;
     }
 
-    const undo = inputType === "historyUndo";
-    const source = undo ? undoStack : redoStack;
-    const destination = undo ? redoStack : undoStack;
-    const entry = source.pop();
-    if (!entry) {
+    const snapshot = history.traverse(inputType);
+    if (!snapshot) {
       render(edit);
       return;
     }
 
-    // Move the same transaction; later caret movement must not rewrite history.
-    destination.push(entry);
-    const snapshot = undo ? entry.before : entry.after;
     value = snapshot.value;
     dirtySinceCommit = true;
     render(snapshot);
@@ -576,9 +383,7 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
       return;
     }
 
-    if (historyGroup && historyGroup.inputType !== inputType) {
-      breakHistoryGroup();
-    }
+    history.breakGroupIfDifferentType(inputType);
 
     if (isDisabled(input) || input.readOnly) {
       render(edit);
@@ -588,13 +393,6 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
     const parts = getParts();
     let insertedText = "";
     switch (inputType) {
-      case "insertLineBreak":
-      case "insertParagraph":
-        if (textarea && !composition && !edit.isComposing) {
-          render(edit);
-          submitSingleLine();
-        }
-        return;
       case "insertCompositionText": {
         composition ??= { start, end, direction: edit.direction ?? "none" };
         // Replacing browser-written drafts can end the engine's composition.
@@ -674,10 +472,14 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
     replace(edit, insertedText, start, end);
   }
 
-  function setPendingEdit(edit: Edit, source: Event): void {
-    pendingEdit = edit;
+  function isPendingOperation(operation: PendingOperation): boolean {
+    return pendingOperation === operation;
+  }
+
+  function setPendingOperation(operation: PendingOperation, source: Event): void {
+    pendingOperation = operation;
     const expire = (): void => {
-      if (pendingEdit !== edit) {
+      if (pendingOperation !== operation) {
         return;
       }
       // Native dispatch can run microtasks before its input/default action.
@@ -686,7 +488,7 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
         setTimeout(expire, 0);
         return;
       }
-      pendingEdit = undefined;
+      pendingOperation = undefined;
     };
     queueMicrotask(expire);
   }
@@ -696,24 +498,24 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
     inputType: "insertFromDrop" | "insertFromPaste",
     source: Event,
   ): void {
-    setPendingEdit({ ...selection(), data, inputType, source }, source);
+    settleReset(input.form);
+    setPendingOperation(
+      { kind: "transfer", edit: { ...selection(), data, inputType }, source },
+      source,
+    );
   }
 
   function handleBeforeInput(event: InputEvent): void {
     settleReset(input.form);
-    const pending = pendingEdit;
-    pendingEdit = undefined;
+    const pending = pendingOperation;
+    pendingOperation = undefined;
     if (event.defaultPrevented) {
-      breakHistoryGroup();
+      history.breakGroup();
       render();
       return;
     }
-    if (ownsNativeDraft(event)) return;
     // Let text inputs perform native implicit submission on Enter.
-    if (
-      !textarea &&
-      (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph")
-    ) {
+    if (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph") {
       if (!event.isComposing && !composition) {
         commitChange();
       }
@@ -721,8 +523,10 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
       return;
     }
     const transfer =
-      pending?.source && pending.inputType === event.inputType && !pending.source.defaultPrevented
-        ? pending.data
+      pending?.kind === "transfer" &&
+      pending.edit.inputType === event.inputType &&
+      !pending.source.defaultPrevented
+        ? pending.edit.data
         : null;
     const range = selection();
     const edit: Edit = {
@@ -733,7 +537,7 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
     };
 
     if (!event.cancelable) {
-      setPendingEdit(edit, event);
+      setPendingOperation({ kind: "deferred", edit }, event);
       return;
     }
 
@@ -741,10 +545,17 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
     // Some keyboards still mutate the DOM after a canceled beforeinput.
     // Retain the rendered selection for that input opportunity, without
     // applying the same edit again or adopting the browser-written value.
-    edit.appliedSelection = range;
-    setPendingEdit(edit, event);
+    const applied: AppliedOperation = {
+      kind: "applied",
+      inputType: edit.inputType,
+      selection: range,
+    };
+    setPendingOperation(applied, event);
     executeEdit(edit);
-    edit.appliedSelection = selection();
+    if (isPendingOperation(applied)) {
+      // Capture any selection adjustments made synchronously inside input listeners.
+      applied.selection = selection();
+    }
   }
 
   function handleKeyPress(event: KeyboardEvent): void {
@@ -757,29 +568,8 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
 
   function handleKeyDown(event: KeyboardEvent): void {
     settleReset(input.form);
-    pendingEdit = undefined;
+    pendingOperation = undefined;
     const key = event.key.toLowerCase();
-    if (
-      textarea &&
-      key === "enter" &&
-      !event.defaultPrevented &&
-      !event.isComposing &&
-      event.keyCode !== 229 &&
-      !composition
-    ) {
-      event.preventDefault();
-      if (
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey &&
-        !event.shiftKey &&
-        !isDisabled(input) &&
-        !input.readOnly
-      ) {
-        submitSingleLine();
-      }
-      return;
-    }
     if (
       key.startsWith("arrow") ||
       key === "home" ||
@@ -789,7 +579,7 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
       ((event.ctrlKey || event.metaKey) && key === "a")
     ) {
       if (!event.isComposing) canceledCompositionRange = undefined;
-      breakHistoryGroup();
+      history.breakGroup();
     }
 
     if (
@@ -797,16 +587,13 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
       event.altKey ||
       event.defaultPrevented ||
       event.isComposing ||
+      event.keyCode === 229 ||
       composition
     ) {
       return;
     }
 
-    const inputType = historyInputType(
-      event,
-      key,
-      input.ownerDocument.defaultView?.navigator.platform ?? "",
-    );
+    const inputType = historyInputType(event, key, getPlatform(input.ownerDocument.defaultView));
     if (!inputType) return;
 
     event.preventDefault();
@@ -819,21 +606,27 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
     }
 
     event.stopImmediatePropagation();
-    if (ownsNativeDraft(event)) return;
-    if (textarea && composition) clearPendingInput();
-    const pending = pendingEdit;
-    pendingEdit = undefined;
+    const pending = pendingOperation;
+    pendingOperation = undefined;
 
-    if (pending && pending.inputType === event.inputType && !pending.source?.defaultPrevented) {
-      if (pending.appliedSelection) {
-        render(pending.appliedSelection);
-      } else {
-        executeEdit(pending);
-      }
+    if (pending?.kind === "applied" && pending.inputType === event.inputType) {
+      render(pending.selection);
+      return;
+    }
+    if (pending?.kind === "deferred" && pending.edit.inputType === event.inputType) {
+      executeEdit(pending.edit);
+      return;
+    }
+    if (
+      pending?.kind === "transfer" &&
+      pending.edit.inputType === event.inputType &&
+      !pending.source.defaultPrevented
+    ) {
+      executeEdit(pending.edit);
       return;
     }
 
-    breakHistoryGroup();
+    history.breakGroup();
     render(selection());
   }
 
@@ -843,8 +636,8 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
     }
 
     event.stopImmediatePropagation();
-    pendingEdit = undefined;
-    breakHistoryGroup();
+    pendingOperation = undefined;
+    history.breakGroup();
     render(selection());
   }
 
@@ -855,41 +648,31 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
   }
 
   function handleSelectionChange(): void {
-    const applied = pendingEdit?.appliedSelection;
-    if (!historyGroup && !applied) {
+    const applied = pendingOperation?.kind === "applied" ? pendingOperation : undefined;
+    if (!history.hasOpenGroup() && !applied) {
       return;
     }
     const current = selection();
     // A browser-written value can also move the caret before input fires.
     // That movement is part of the mutation we will restore, not navigation.
-    if (applied && input.value !== (revealed ? value : MASK.repeat(getParts().length))) {
+    if (applied && input.value !== presentation()) {
       return;
     }
     if (
       applied &&
-      (current.start !== applied.start ||
-        current.end !== applied.end ||
-        current.direction !== (applied.direction ?? "none"))
+      (current.start !== applied.selection.start ||
+        current.end !== applied.selection.end ||
+        current.direction !== (applied.selection.direction ?? "none"))
     ) {
-      pendingEdit = undefined;
+      pendingOperation = undefined;
     }
-    if (!historyGroup) {
-      return;
-    }
-    const { start, end } = current;
-    if (start !== end || start !== historyGroup.after.start) {
-      breakHistoryGroup();
-    }
-  }
-
-  function breakHistoryGroup(): void {
-    historyGroup = undefined;
+    history.breakGroupIfSelectionMoved(current);
   }
 
   function handlePointerDown(): void {
-    pendingEdit = undefined;
+    pendingOperation = undefined;
     canceledCompositionRange = undefined;
-    breakHistoryGroup();
+    history.breakGroup();
   }
 
   function handlePaste(event: ClipboardEvent): void {
@@ -906,34 +689,12 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
 
   function handleCompositionStart(event: CompositionEvent): void {
     settleReset(input.form);
-    breakHistoryGroup();
+    history.breakGroup();
     clearPendingInput();
     if (event.defaultPrevented || isDisabled(input) || input.readOnly) return;
-    if (textarea) {
-      composition = selection();
-      if (!revealed) {
-        previousMaskStyle = input.style.getPropertyValue("-webkit-text-security");
-        input.style.setProperty("-webkit-text-security", "disc");
-      }
-      return;
-    }
     event.preventDefault();
     if (event.defaultPrevented) canceledCompositionRange = selection();
     else composition = selection();
-  }
-
-  function ownsNativeDraft(event: InputEvent): boolean {
-    return Boolean(
-      textarea &&
-      composition &&
-      ((event.isComposing && event.inputType === "insertText") ||
-        [
-          "insertCompositionText",
-          "deleteCompositionText",
-          "deleteByComposition",
-          "insertFromComposition",
-        ].includes(event.inputType)),
-    );
   }
 
   function handleCompositionEnd(event: CompositionEvent): void {
@@ -949,9 +710,9 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
   }
 
   function handleFocus(): void {
-    pendingEdit = undefined;
+    pendingOperation = undefined;
     installFormHandlers(input);
-    breakHistoryGroup();
+    history.breakGroup();
     valueAtCommit = value;
     dirtySinceCommit = false;
     render();
@@ -959,18 +720,13 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
 
   function handleBlur(): void {
     clearPendingInput();
-    breakHistoryGroup();
+    history.breakGroup();
     render();
     commitChange();
   }
 
-  function submitSingleLine(): void {
-    commitChange();
-    input.form?.requestSubmit();
-  }
-
   function commitChange(): void {
-    breakHistoryGroup();
+    history.breakGroup();
     const changed = dirtySinceCommit && value !== valueAtCommit;
     dirtySinceCommit = false;
     valueAtCommit = value;
@@ -986,6 +742,26 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
       dispatchingChange = previous;
     }
   }
+
+  input.addEventListener("beforeinput", handleBeforeInput);
+  input.addEventListener("keydown", handleKeyDown);
+  input.addEventListener("keypress", handleKeyPress);
+  input.addEventListener("input", handleNativeInput, true);
+  input.addEventListener("change", handleNativeChange, true);
+  input.addEventListener("copy", preventExport);
+  input.addEventListener("cut", preventExport);
+  input.addEventListener("paste", handlePaste);
+  input.addEventListener("pointerdown", handlePointerDown);
+  input.addEventListener("select", handleSelectionChange);
+  input.addEventListener("selectionchange", handleSelectionChange);
+  input.addEventListener("dragstart", preventExport);
+  input.addEventListener("drop", handleDrop);
+  input.addEventListener("compositionstart", handleCompositionStart);
+  input.addEventListener("compositionend", handleCompositionEnd);
+  input.addEventListener("focus", handleFocus);
+  input.addEventListener("blur", handleBlur);
+
+  render();
 
   return {
     input,
@@ -1005,32 +781,15 @@ function createController<T extends Editor>(input: T, options: SecretInputOption
 }
 
 /** Create one controller per input. Repeated creation returns it without reinitializing. */
-export function createSecretInput<T extends Editor>(
-  input: T,
+export function createSecretInput(
+  input: HTMLInputElement,
   options: SecretInputOptions = {},
-): SecretInputController<T> {
-  const existing = controllers.get(input);
-  if (existing) return existing as Controller<T>;
+): SecretInputController {
+  const existing = getController<Controller>(input);
+  if (existing) return existing;
   validateLengths(options);
 
-  if (input.localName === "textarea") {
-    const field = input as HTMLTextAreaElement;
-    field.rows = 1;
-    field.wrap = "off";
-    setDefaultAttribute(field, "role", "textbox");
-    setDefaultAttribute(field, "aria-multiline", "false");
-    setDefaultAttribute(field, "enterkeyhint", "go");
-    if (!field.style.resize) field.style.resize = "none";
-    if (!field.style.overflowY) field.style.overflowY = "hidden";
-    if (!field.dirName) {
-      field.dirName = "secret-direction-" + crypto.getRandomValues(new Uint32Array(4)).join("-");
-      directionMarkers.set(field, field.dirName);
-    }
-  } else {
-    (input as HTMLInputElement).type = "text";
-    input.style.setProperty("ime-mode", "disabled");
-    input.value = MASK.repeat(2);
-  }
+  input.type = "text";
   // These rules belong to the controller and must never validate presentation.
   // Existing native attributes are removed, not adopted as configuration.
   for (const name of ["pattern", "minlength", "maxlength"]) input.removeAttribute(name);
@@ -1041,8 +800,10 @@ export function createSecretInput<T extends Editor>(
   setDefaultAttribute(input, "autocapitalize", "off");
   setDefaultAttribute(input, "autocorrect", "off");
   setDefaultAttribute(input, "spellcheck", "false");
+  input.style.setProperty("ime-mode", "disabled");
+  input.value = MASK.repeat(2);
   const controller = createController(input, options);
-  controllers.set(input, controller);
+  registerController(input, controller);
   installFormHandlers(input);
   return controller;
 }

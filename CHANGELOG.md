@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.2.1 - 2026-12-04
+
+### Fixed
+
+- Form submission and reset use the actual secret even when a field name shadows a form property such as `localName`, `namespaceURI`, or `elements`.
+- Pasting immediately after a form reset uses the reset value and selection.
+
+### Changed
+
+- Undo history retains the most recent 200 edit transactions.
+- The compatibility table distinguishes autofill in ordinary configuration forms from credential pairing when a native password field follows the secret. The integration guide documents layout workarounds.
+
 ## 0.2.0 - 2026-12-01
 
 ### Added

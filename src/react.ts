@@ -1,7 +1,7 @@
 "use client";
 
 import { createElement, useCallback, useLayoutEffect, useRef, useState } from "react";
-import type { ComponentPropsWithoutRef, InputEvent, Ref } from "react";
+import type { ComponentPropsWithoutRef, InputEvent, ReactElement, Ref } from "react";
 
 import { createSecretInput, redact } from "./secret-input.ts";
 import type { SecretInputController } from "./secret-input.ts";
@@ -13,16 +13,15 @@ type ValueProps =
   | { value?: never; defaultValue?: string };
 
 export type SecretInputProps = Omit<
-  ComponentPropsWithoutRef<"textarea">,
+  ComponentPropsWithoutRef<"input">,
   "children" | "defaultValue" | "onChange" | "onChangeCapture" | "type" | "value"
 > &
   ValueProps & {
-    pattern?: string | undefined;
     onChange?: (value: string) => void;
     revealed?: boolean;
     customValidity?: string | undefined;
     validationMessages?: ValidationMessages | undefined;
-    ref?: Ref<HTMLTextAreaElement>;
+    ref?: Ref<HTMLInputElement>;
   };
 
 export function SecretInput({
@@ -39,7 +38,7 @@ export function SecretInput({
   ref,
   value,
   ...props
-}: SecretInputProps) {
+}: SecretInputProps): ReactElement {
   const [initial] = useState(() => {
     const initialValue = value ?? defaultValue ?? "";
     return {
@@ -57,12 +56,12 @@ export function SecretInput({
       presentation: redact(initialValue),
     };
   });
-  const controller = useRef<SecretInputController<HTMLTextAreaElement> | null>(null);
+  const controller = useRef<SecretInputController | null>(null);
   const [ready, setReady] = useState(false);
   const controlledValue = useRef(value);
 
   const setInput = useCallback(
-    (element: HTMLTextAreaElement | null) => {
+    (element: HTMLInputElement | null) => {
       if (!element) {
         return;
       }
@@ -105,7 +104,7 @@ export function SecretInput({
     });
   });
 
-  const handleInput = (event: InputEvent<HTMLTextAreaElement>): void => {
+  const handleInput = (event: InputEvent<HTMLInputElement>): void => {
     const field = controller.current;
     if (!field) return;
     try {
@@ -123,7 +122,7 @@ export function SecretInput({
     }
   };
 
-  return createElement("textarea", {
+  return createElement("input", {
     autoCapitalize: "off",
     autoCorrect: "off",
     spellCheck: false,
@@ -135,10 +134,6 @@ export function SecretInput({
     defaultValue: initial.presentation,
     onInput: handleInput,
     ref: setInput,
-    rows: 1,
-    wrap: "off",
-    role: "textbox",
-    "aria-multiline": false,
-    enterKeyHint: "go",
+    type: "text",
   });
 }

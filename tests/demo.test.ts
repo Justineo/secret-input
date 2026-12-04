@@ -103,6 +103,9 @@ describe("demo initialization", () => {
     }
     expect(table.querySelectorAll("#compatibility-legend > span")).toHaveLength(3);
     expect(status("No automatic autofill", 5)).toEqual(Array(4).fill("Supported"));
+    expect(status("Avoids pairing with a following password", 5)).toEqual(
+      Array(4).fill("Unsupported"),
+    );
     expect(element("#setup-username")).toBeTruthy();
     expect(document.querySelector("#masked-signing-secret")).toBeNull();
   });
@@ -324,7 +327,7 @@ describe("demo initialization", () => {
     const fields = [
       ...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[id$="-signing-secret"]'),
     ];
-    const masked = element<HTMLTextAreaElement>("#masked-signing-secret");
+    const masked = element<HTMLInputElement>("#masked-signing-secret");
     const controller = createSecretInput(masked);
     const value = 'test"<>& 🔐';
     for (const field of fields) {
@@ -373,7 +376,7 @@ describe("demo initialization", () => {
     const { initializeComparison } = await import("../src/comparison.ts");
     const { createSecretInput } = await import("../src/index.ts");
     initializeComparison(element<HTMLElement>("#demo-root"), () => {});
-    const masked = element<HTMLTextAreaElement>("#masked-signing-secret");
+    const masked = element<HTMLInputElement>("#masked-signing-secret");
     const controller = createSecretInput(masked);
     controller.update({ value: "old" });
     element<HTMLInputElement>("#show-actual-values").click();

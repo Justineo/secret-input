@@ -39,7 +39,7 @@ describe("Vue SecretInput", () => {
     );
     app.mount(container);
     unmount = () => app.unmount();
-    const input = container.querySelector("textarea")!;
+    const input = container.querySelector("input")!;
     insertText(input, "x");
     await nextTick();
     input.setSelectionRange(1, 3, "backward");
@@ -66,7 +66,7 @@ describe("Vue SecretInput", () => {
     const readOnly = ref(true);
     const fixture = () => h(SecretInput, { maxLength: max.value, readOnly: readOnly.value });
     container.innerHTML = await renderToString(createSSRApp(fixture));
-    const input = container.querySelector("textarea")!;
+    const input = container.querySelector("input")!;
     expect(input.hasAttribute("maxlength")).toBe(false);
     const app = createSSRApp(fixture);
     app.mount(container);
@@ -90,7 +90,7 @@ describe("Vue SecretInput", () => {
     const app = createApp(TrimmedSecretInput);
     const parent = app.mount(container) as InstanceType<typeof TrimmedSecretInput>;
     unmount = () => app.unmount();
-    const input = container.querySelector("textarea")!;
+    const input = container.querySelector("input")!;
     const field = createSecretInput(input);
     beforeInput(input, "insertFromPaste", "  ab  ");
     await nextTick();
@@ -127,7 +127,7 @@ describe("Vue SecretInput", () => {
               spellcheck: "true",
               onChange: change,
               onInput: (event: Event) => {
-                if (event.currentTarget instanceof HTMLTextAreaElement) {
+                if (event.currentTarget instanceof HTMLInputElement) {
                   presentedValues.push(event.currentTarget.value);
                 }
               },
@@ -140,10 +140,10 @@ describe("Vue SecretInput", () => {
     app.mount(container);
     unmount = () => app.unmount();
 
-    const input = container.querySelector("textarea");
+    const input = container.querySelector("input");
     expect(input?.className).toBe("field");
     expect(input?.name).toBe("token");
-    expect(input?.localName).toBe("textarea");
+    expect(input?.type).toBe("text");
     expect(input?.autocomplete).toBe("off");
     expect(input?.getAttribute("autocapitalize")).toBe("words");
     expect(input?.getAttribute("autocorrect")).toBe("on");
@@ -181,7 +181,7 @@ describe("Vue SecretInput", () => {
     app.mount(container);
     unmount = () => app.unmount();
 
-    expect(container.querySelector("textarea")?.value).toBe("visible");
+    expect(container.querySelector("input")?.value).toBe("visible");
   });
 
   it("server-renders the initial masked presentation and discards pre-hydration values", async () => {
@@ -193,13 +193,13 @@ describe("Vue SecretInput", () => {
     };
     const markup = await renderToString(createSSRApp(SecretInput, props));
     container.innerHTML = markup;
-    const input = container.querySelector("textarea")!;
+    const input = container.querySelector("input")!;
 
-    expect(input.localName).toBe("textarea");
+    expect(input.type).toBe("text");
     expect(input.autocomplete).toBe("off");
     expect(input.getAttribute("autocapitalize")).toBe("off");
     expect(input.hasAttribute("data-1p-ignore")).toBe(true);
-    expect(input.defaultValue).toBe("•••");
+    expect(input.getAttribute("value")).toBe("•••");
     expect(markup).not.toContain(value);
     expect(markup).not.toContain("Server error");
     expect(markup).not.toContain("Minimum length message");
@@ -210,7 +210,7 @@ describe("Vue SecretInput", () => {
     app.mount(container);
     unmount = () => app.unmount();
 
-    expect(container.querySelector("textarea")).toBe(input);
+    expect(container.querySelector("input")).toBe(input);
     expect(input.value).toBe("•••");
     expect(input.validity.customError).toBe(true);
   });
@@ -222,14 +222,14 @@ describe("Vue SecretInput", () => {
     );
     container.innerHTML = markup;
 
-    expect(container.querySelector("textarea")?.value).toBe("•••••••");
+    expect(container.querySelector("input")?.value).toBe("•••••••");
     expect(markup).not.toContain(value);
 
     const app = createSSRApp(SecretInput, { revealed: true, modelValue: value });
     app.mount(container);
     unmount = () => app.unmount();
 
-    expect(container.querySelector("textarea")?.value).toBe(value);
+    expect(container.querySelector("input")?.value).toBe(value);
   });
 
   it.each([false, true])(
@@ -238,14 +238,14 @@ describe("Vue SecretInput", () => {
       const locked = ref(readonly);
       const fixture = () => h(SecretInput, { readonly: locked.value, modelValue: "" });
       container.innerHTML = await renderToString(createSSRApp(fixture));
-      const input = container.querySelector("textarea")!;
+      const input = container.querySelector("input")!;
       expect(input.readOnly).toBe(true);
-      expect(input.localName).toBe("textarea");
+      expect(input.type).toBe("text");
       const app = createSSRApp(fixture);
       app.mount(container);
       unmount = () => app.unmount();
       await nextTick();
-      expect(container.querySelector("textarea")).toBe(input);
+      expect(container.querySelector("input")).toBe(input);
       expect(input.readOnly).toBe(readonly);
       locked.value = !readonly;
       await nextTick();
@@ -266,7 +266,7 @@ describe("Vue SecretInput", () => {
     app.mount(container);
     unmount = () => app.unmount();
 
-    const input = container.querySelector("textarea")!;
+    const input = container.querySelector("input")!;
     input.value = "browser-filled";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
     input.value = "browser-filled";
@@ -293,7 +293,7 @@ describe("Vue SecretInput", () => {
     );
     app.mount(container);
     unmount = () => app.unmount();
-    const input = container.querySelector("textarea")!;
+    const input = container.querySelector("input")!;
     input.setSelectionRange(1, 2);
     composition(input, "compositionstart");
     beforeInput(input, "insertCompositionText", "ni");
@@ -318,7 +318,7 @@ describe("Vue SecretInput", () => {
     );
     app.mount(container);
     unmount = () => app.unmount();
-    const input = container.querySelector("textarea")!;
+    const input = container.querySelector("input")!;
     insertText(input, "x");
     await nextTick();
     beforeInput(input, "historyUndo");
@@ -354,7 +354,7 @@ describe("Vue SecretInput", () => {
     );
     app.mount(container);
     unmount = () => app.unmount();
-    const input = container.querySelector("textarea")!;
+    const input = container.querySelector("input")!;
     insertText(input, "x");
     await nextTick();
     input.form!.reset();
@@ -373,7 +373,7 @@ describe("Vue SecretInput", () => {
     const app = createApp(() => h("form", null, [h(SecretInput)]));
     app.mount(container);
     unmount = () => app.unmount();
-    const input = container.querySelector("textarea")!;
+    const input = container.querySelector("input")!;
     insertText(input, "local");
     await nextTick();
     expect(input.value).toBe("•••••");
@@ -383,7 +383,7 @@ describe("Vue SecretInput", () => {
   });
 
   it("restores a rejected model update and exposes the native input", async () => {
-    const field = ref<{ input?: HTMLTextAreaElement }>();
+    const field = ref<{ input?: HTMLInputElement }>();
     const update = vi.fn();
     const app = createApp(() =>
       h(SecretInput, {
@@ -394,7 +394,7 @@ describe("Vue SecretInput", () => {
     );
     app.mount(container);
     unmount = () => app.unmount();
-    const input = container.querySelector("textarea")!;
+    const input = container.querySelector("input")!;
     expect(field.value?.input).toBe(input);
     insertText(input, "x");
     await nextTick();
@@ -424,7 +424,7 @@ describe("Vue SecretInput", () => {
       );
       app.mount(container);
       unmount = () => app.unmount();
-      const input = container.querySelector("textarea")!;
+      const input = container.querySelector("input")!;
       expect(input.validationMessage).toBe("Server error");
       expect(input.hasAttribute("customvalidity")).toBe(false);
       insertText(input, "C");
@@ -434,7 +434,7 @@ describe("Vue SecretInput", () => {
       input.setSelectionRange(0, 1, "backward");
       props.value = { ...props.value, class: "changed" };
       await nextTick();
-      expect(container.querySelector("textarea")).toBe(input);
+      expect(container.querySelector("input")).toBe(input);
       expect(input.validationMessage).toBe("Server error");
       expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([
         0,
@@ -465,14 +465,14 @@ describe("Vue SecretInput", () => {
     );
     app.mount(container);
     unmount = () => app.unmount();
-    const input = container.querySelector("textarea")!;
+    const input = container.querySelector("input")!;
     expect(input.validationMessage).toBe("First");
     expect(input.hasAttribute("validationmessages")).toBe(false);
     input.setSelectionRange(0, 1, "backward");
     messages.value.tooShort = ({ valueLength, minLength }) => `${valueLength}/${minLength}`;
     await nextTick();
     expect(input.validationMessage).toBe("5/6");
-    expect(container.querySelector("textarea")).toBe(input);
+    expect(container.querySelector("input")).toBe(input);
     expect(input.selectionDirection).toBe("backward");
     delete messages.value.tooShort;
     await nextTick();
@@ -495,7 +495,7 @@ describe("Vue SecretInput", () => {
     );
     app.mount(container);
     unmount = () => app.unmount();
-    const input = container.querySelector("textarea")!;
+    const input = container.querySelector("input")!;
     insertText(input, "C");
     await nextTick();
     expect(createSecretInput(input).value).toBe("ABC");

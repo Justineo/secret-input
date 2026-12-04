@@ -774,6 +774,32 @@ describe("secret input browser contract", () => {
     },
   );
 
+  it("projects FormData and resets even when controls clobber form properties", async () => {
+    const clobberedForm = document.createElement("form");
+    for (const name of ["localName", "namespaceURI", "elements", "addEventListener"]) {
+      const hidden = document.createElement("input");
+      hidden.type = "hidden";
+      hidden.name = name;
+      hidden.value = name;
+      clobberedForm.append(hidden);
+    }
+    const secret = document.createElement("input");
+    secret.name = "token";
+    clobberedForm.append(secret);
+    document.body.append(clobberedForm);
+    try {
+      const masked = createSecretInput(secret, { value: "abc", defaultValue: "seed" });
+      expect(new FormData(clobberedForm).get("token")).toBe("abc");
+      clobberedForm.reset();
+      await Promise.resolve();
+      expect(masked.value).toBe("seed");
+      expect(secret.value).toBe("••••");
+      expect(new FormData(clobberedForm).get("token")).toBe("seed");
+    } finally {
+      clobberedForm.remove();
+    }
+  });
+
   it("ignores canceled, mismatched, and data-less edits", () => {
     reset("kept");
     input.select();
