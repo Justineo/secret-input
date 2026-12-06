@@ -4,14 +4,14 @@ overrides:
   vitest@*: "catalog:"
   "@vitest/browser-webdriverio>@vitest/browser": "catalog:"
 catalog:
-  "@vitest/browser": 5.1.1
+  "@vitest/browser": 5.1.2
   "@vitest/browser-webdriverio": 5.0.0
   bumpp: 12.3.0
   publint: 0.3.25
   releaselog: 8.1.0
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vite-plus: 1.8.0
-  vitest: 5.1.1
+  vitest: 5.1.2
   void: 1.11.0
   webdriverio: 10.2.0
 peerDependencyRules:
