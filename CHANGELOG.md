@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.2.2 - 2026-12-13
+
+### Fixed
+
+- React and Vue SSR preserve masking and autofill hints despite conflicting attributes.
+- Fixed a `TypeError` during autofill in Chrome and Edge.
+- Same-value updates preserve selections in revealed text.
+- Setting `customValidity` in a validation formatter preserves the caret.
+
+### Changed
+
+- Faster editing, large pastes with `maxLength`, and `FormData` creation.
+- Vue skips duplicate formatter calls when the model and validation rules change together.
+
 ## 0.2.1 - 2026-12-04
 
 ### Fixed
