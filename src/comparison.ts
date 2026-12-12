@@ -16,7 +16,7 @@ function requiredElement<T extends Element>(selector: string): T {
 export function initializeComparison(root: HTMLElement, onReset: () => void): void {
   const template = document.createElement("template");
   template.innerHTML = comparisonHTML;
-  root.replaceChildren(template.content.cloneNode(true));
+  root.replaceChildren(template.content);
 
   const masked = requiredElement<HTMLInputElement>("#masked-signing-secret");
   const controller = createSecretInput(masked);
@@ -32,6 +32,11 @@ export function initializeComparison(root: HTMLElement, onReset: () => void): vo
 
   if (CSS.supports("-webkit-text-security", "disc")) {
     cssMasked.style.setProperty("-webkit-text-security", "disc");
+  } else {
+    cssMasked.readOnly = true;
+    const status = requiredElement<HTMLElement>("#css-status");
+    status.hidden = false;
+    cssMasked.setAttribute("aria-describedby", status.id);
   }
 
   const showValues = requiredElement<HTMLInputElement>("#show-actual-values");
@@ -48,10 +53,16 @@ export function initializeComparison(root: HTMLElement, onReset: () => void): vo
     field.after(preview);
 
     const synchronize = () => {
-      preview.hidden = !showValues.checked;
-      value.textContent = showValues.checked
-        ? JSON.stringify(field === masked ? controller.value : field.value)
-        : "";
+      if (!showValues.checked) {
+        if (!preview.hidden) {
+          preview.hidden = true;
+          value.textContent = "";
+        }
+        return;
+      }
+      const next = JSON.stringify(field === masked ? controller.value : field.value);
+      if (value.textContent !== next) value.textContent = next;
+      if (preview.hidden) preview.hidden = false;
     };
     field.addEventListener("input", synchronize);
     field.addEventListener("change", synchronize);

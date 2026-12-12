@@ -19,7 +19,9 @@ pnpm add secret-input
 
 ## Use
 
-Start with a text input. Initialize the application value through `createSecretInput()` options; this API does not adopt an existing DOM `value` or `defaultValue`.
+Start with a text input that has never been `type="password"`. Browsers can remember that earlier type even if it changed before insertion into the page. Use `field.update({ revealed: true })` to show the secret and keep the input type unchanged.
+
+Initialize the application value through `createSecretInput()` options. This API does not adopt an existing DOM `value` or `defaultValue`.
 
 ```html
 <form>
@@ -202,7 +204,9 @@ Attach the input to its form/root before calling `createSecretInput()`. After mo
 
 Use native password inputs for login passwords. This library is **not a security boundary against same-origin JavaScript**.
 
-In the tested desktop browsers, Secret Input stayed empty and showed no credential suggestions in standalone configuration forms (such as Webhook URL + Signing secret; see the [live compatibility matrix](https://secret-input.void.app/#compatibility)). When placed immediately before an unpaired native `input[type="password"]` in the same form (or without a form), browsers can still classify the preceding text input as a username and offer or fill a saved login. Place confirmation password fields before the secret, in a separate form or step, or alongside an explicit `autocomplete="username"` field. [Following-password measurements and host comparison](docs/before-password-gate-results.md#compatibility-table-and-host-comparison).
+In the tested desktop browsers, Secret Input stayed empty and showed no credential suggestions in standalone configuration forms such as Webhook URL + Signing secret. See the [live compatibility matrix](https://secret-input.void.app/#compatibility).
+
+A later native password input can cause the browser to treat Secret Input as a username when both inputs belong to the same form or neither has a form owner. Intervening checkboxes and selects still allow this pairing. For password confirmation, prefer a separate step. If the form collects an account username, place it directly before the native password and mark that username with `autocomplete="username"`. Check the layout in your target browsers. See [how browsers choose a username](docs/before-password-gate-results.md#how-browsers-choose-a-username).
 
 Secret Input aims to prevent unwanted autofill and credential suggestions and to keep assistive technology from reading the complete concealed secret. Behavior depends on the browser, password manager, screen reader and surrounding form. We document remaining limitations and available workarounds after testing practical mitigations. A verified result applies to the tested combination. See the [acceptance policy](docs/behavior-expectations.md#acceptance-criteria-and-documented-limitations).
 

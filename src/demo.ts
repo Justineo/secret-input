@@ -1,4 +1,4 @@
-import { findPasswordManager } from "./password-manager.ts";
+import { findPasswordManager, observePasswordManagers } from "./password-manager.ts";
 
 type ComparisonModule = typeof import("./comparison.ts");
 
@@ -85,7 +85,7 @@ function initializeSetup(): void {
   const warning = requiredElement<HTMLElement>("#password-manager-warning");
   let manager: string | undefined;
 
-  const observer = new MutationObserver(blockPasswordManager);
+  const observer = observePasswordManagers(document.documentElement, blockPasswordManager);
 
   function blockPasswordManager(): boolean {
     manager ??= findPasswordManager(document);
@@ -99,12 +99,6 @@ function initializeSetup(): void {
     warning.textContent = `${manager} appears to be active. Disable it for this site and reload before continuing.`;
     return true;
   }
-
-  observer.observe(document.documentElement, {
-    attributes: true,
-    childList: true,
-    subtree: true,
-  });
 
   if (!blockPasswordManager()) {
     window.setTimeout(() => {

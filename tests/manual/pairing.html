@@ -6,7 +6,34 @@
   <p>
     Save a disposable login at <a href="/">the same-origin setup page</a> first. Test each field on
     load, reload, focus, typing, clearing and refocus. Compare with
-    <code>&amp;unowned</code> outside a form.
+    <code>&amp;unowned</code> outside a form. Keep the layout fixed and try
+    <code>&amp;owner=key</code> or <code>&amp;owner=password</code> to change only one control's
+    form owner. <code>&amp;owner=same</code> sets the attribute without changing ownership.
+    <code>&amp;unnamed</code> removes the key's name and <code>&amp;token</code> sets it to
+    <code>token</code>.
+  </p>
+  <p>
+    Try <code>?kind=secret&amp;spaced</code> to put non-text controls between the key and the
+    password. Add <code>&amp;account</code> to include an account username before the key. Compare
+    <code>?kind=secret&amp;alone</code> with <code>?kind=secret&amp;alone&amp;prior-password</code>
+    to test whether setting the type before insertion affects a standalone text input.
+  </p>
+  <p>
+    Compare <code>&amp;helper=light</code> and <code>&amp;helper=shadow</code> with the default
+    layout. Both add an unnamed readonly input after the key. Check both fields, then try
+    <code>&amp;account</code> with a real username field. Test Enter with
+    <code>&amp;alone</code> and with <code>&amp;submit</code>. Submission stays on this page.
+  </p>
+  <p>
+    With <code>&amp;helper=light</code>, try <code>&amp;drop=sync</code>,
+    <code>&amp;drop=micro</code>, <code>&amp;drop=frame</code>, <code>&amp;drop=focus</code> or
+    <code>&amp;drop=after</code> (600 ms). Add <code>&amp;replace</code> to remount the password or
+    <code>&amp;extra</code> to add a select 230 ms after removal. Wait for the change before typing.
+  </p>
+  <p>
+    With <code>?kind=secret&amp;helper=auto</code>, the helper follows the risk of username pairing.
+    Try <code>&amp;alone</code>, <code>&amp;late</code> (add the password after 300 ms),
+    <code>&amp;replace</code> or <code>&amp;extra</code>. Check the control count and both fields.
   </p>
   <nav aria-label="Implementations"></nav>
   <main></main>
@@ -14,6 +41,7 @@
   <script type="module">
     import { createSecretInput } from "../../src/index.ts";
     import { initializeTextareaExperiment } from "../../src/textarea-experiment.ts";
+    import { createHelper, observePasswordPairs } from "./password-pairs.ts";
     const variants = ["off", "new-password", "css-input", "css-textarea", "secret", "text-control"];
     const params = new URLSearchParams(location.search);
     const kind = params.get("kind") || "secret";
@@ -26,8 +54,20 @@
       document.querySelector("nav").append(link, " ");
     }
     const form = document.createElement(params.has("unowned") ? "div" : "form");
-    form.addEventListener("submit", (event) => event.preventDefault());
+    let submissions = 0;
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      submissions++;
+    });
     document.querySelector("main").append(form);
+    const owner = params.get("owner");
+    form.id = "settings";
+    if (owner === "key" || owner === "password") {
+      const other = document.createElement("form");
+      other.id = "separate-owner";
+      other.addEventListener("submit", (event) => event.preventDefault());
+      form.before(other);
+    }
     function add(field, id, title) {
       field.name = field.id = id;
       const label = document.createElement("label");
@@ -37,6 +77,7 @@
       return field;
     }
     const field = document.createElement(kind === "css-textarea" ? "textarea" : "input");
+    if (kind === "secret" && params.has("prior-password")) field.type = "password";
     if (field.localName === "input")
       field.type = kind === "off" || kind === "new-password" ? "password" : "text";
     else {
@@ -44,19 +85,59 @@
       field.wrap = "off";
     }
     field.autocomplete = kind === "new-password" ? kind : "off";
+    if (params.has("account")) {
+      const username = document.createElement("input");
+      username.autocomplete = "username";
+      add(username, "username", "Account username");
+    }
     if (params.has("ordinary")) {
       const webhook = document.createElement("input");
       webhook.autocomplete = "off";
       add(webhook, "webhook_url", "Webhook URL");
       webhook.removeAttribute("name");
     }
+    if (owner === "key") field.setAttribute("form", "separate-owner");
+    if (owner === "same") field.setAttribute("form", "settings");
     add(field, "api_key", params.has("ordinary") ? "Signing secret" : "API key");
-    if (params.has("ordinary")) field.removeAttribute("name");
+    if (params.has("token")) field.name = "token";
+    if (params.has("ordinary") || params.has("unnamed")) field.removeAttribute("name");
+    const placement = params.get("helper");
+    let helper;
+    if (placement === "light" || placement === "shadow") {
+      helper = createHelper(document);
+      if (placement === "shadow") {
+        const host = document.createElement("span");
+        host.style.display = "contents";
+        host.attachShadow({ mode: "closed" }).append(helper);
+        field.after(host);
+      } else {
+        field.after(helper);
+      }
+    }
+    if (params.has("spaced")) {
+      const region = document.createElement("select");
+      region.add(new Option("Europe"));
+      region.add(new Option("Americas"));
+      add(region, "region", "Region");
+      const logging = document.createElement("input");
+      logging.type = "checkbox";
+      add(logging, "logging", "Enable logging");
+    }
     const password = document.createElement("input");
+    if (owner === "password") password.setAttribute("form", "separate-owner");
     password.type = "password";
     password.autocomplete = "current-password";
-    if (!params.has("alone") && !params.has("ordinary"))
-      add(password, "current_password", "Confirm account password");
+    if (!params.has("alone") && !params.has("ordinary")) {
+      const mount = () => add(password, "current_password", "Confirm account password");
+      if (params.has("late")) setTimeout(mount, 300);
+      else mount();
+    }
+    if (params.has("submit") && form instanceof HTMLFormElement) {
+      const submit = document.createElement("button");
+      submit.type = "submit";
+      submit.textContent = "Submit locally";
+      form.append(submit);
+    }
     if (kind.startsWith("css-") || kind === "secret") {
       field.setAttribute("autocapitalize", "off");
       field.setAttribute("autocorrect", "off");
@@ -86,15 +167,44 @@
       };
       form.append(button);
     }
+    function changeLayout(delay) {
+      if (params.has("replace")) {
+        setTimeout(() => password.replaceWith(password.cloneNode()), delay);
+      } else if (params.has("extra")) {
+        setTimeout(() => {
+          const region = document.createElement("select");
+          region.add(new Option("Europe"));
+          add(region, "extra_region", "Additional region");
+        }, delay);
+      }
+    }
+    const pairs = placement === "auto" ? observePasswordPairs(document) : null;
+    if (pairs) changeLayout(830);
+    if (placement === "light") {
+      function drop() {
+        helper.remove();
+        changeLayout(230);
+      }
+      const timing = params.get("drop");
+      if (timing === "sync") drop();
+      if (timing === "micro") queueMicrotask(drop);
+      if (timing === "frame") requestAnimationFrame(drop);
+      if (timing === "focus") field.addEventListener("focus", drop, { once: true });
+      if (timing === "after") setTimeout(drop, 600);
+    }
     let keyEvents = 0;
     document.addEventListener(
       "keydown",
       (event) => {
-        if (event.isTrusted && event.target === field) keyEvents++;
+        if (event.isTrusted && event.target === field && event instanceof KeyboardEvent)
+          keyEvents++;
       },
       true,
     );
+    let helperFilled = false;
     function report() {
+      if (pairs) helper = pairs.helperFor(field);
+      if (helper && (helper.value || helper.matches(":autofill"))) helperFilled = true;
       const text =
         "Field state: " +
         (field.value ? "nonempty" : "empty") +
@@ -103,7 +213,11 @@
         " / key events " +
         keyEvents +
         " / focus " +
-        (document.activeElement?.id || "none");
+        (document.activeElement?.id || "none") +
+        (form.elements ? ` / controls ${form.elements.length} / submits ${submissions}` : "") +
+        (helper ? ` / helper ${helperFilled ? "filled" : "empty"}` : "") +
+        (helper && !helper.isConnected ? " (removed)" : "") +
+        (password.id && !password.isConnected ? " / password replaced" : "");
       if (state.textContent !== text) state.textContent = text;
     }
     report();

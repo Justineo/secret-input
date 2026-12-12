@@ -44,11 +44,11 @@ function formElements(form: HTMLFormElement): HTMLFormControlsCollection {
 }
 
 export function installFormHandlers(input: HTMLInputElement): void {
-  for (const root of [input.ownerDocument, input.getRootNode(), input.form]) {
-    if (root) {
-      installRootHandlers(root);
-    }
-  }
+  const { ownerDocument, form } = input;
+  const root = input.getRootNode();
+  installRootHandlers(ownerDocument);
+  if (root !== ownerDocument) installRootHandlers(root);
+  if (form && form !== root) installRootHandlers(form);
 }
 
 // Count native entries only to locate managed fields; keep their values, files,
@@ -57,9 +57,11 @@ function entryCount(element: Element): number {
   if (element.matches(":disabled") || element.closest("datalist")) return 0;
   if (element.localName === "textarea") return 1;
   if (element.localName === "select") {
-    return Array.from((element as HTMLSelectElement).selectedOptions).filter(
-      (option) => !option.matches(":disabled"),
-    ).length;
+    let count = 0;
+    for (const option of (element as HTMLSelectElement).selectedOptions) {
+      if (!option.matches(":disabled")) count++;
+    }
+    return count;
   }
   if (element.localName !== "input") return 0;
   const input = element as HTMLInputElement;
@@ -93,33 +95,58 @@ function handleFormData(event: Event): void {
   }
 
   handledFormEvents.add(event);
+  const { formData } = event;
+  const elements = formElements(event.target);
+  // Read the live collection's length once. In Safari namedItem() can miss
+  // a reassociated control that is present at its indexed position.
+  const length = elements.length;
   const byName = new Map<string, (ManagedField | undefined)[]>();
-  for (const element of formElements(event.target)) {
-    const name = element.getAttribute("name");
-    if (!name) continue;
-    const count = entryCount(element);
-    if (!count) continue;
-    const group = byName.get(name) ?? [];
-    const controller = controllers.get(element);
-    for (let index = 0; index < count; index++) group.push(controller);
-    byName.set(name, group);
-  }
-
-  for (const [name, group] of byName) {
-    if (!group.some(Boolean) || event.formData.getAll(name).length !== group.length) {
-      // Submitters, dirname, custom elements, and earlier formdata listeners
-      // must use separate names: their entries cannot be mapped to inputs.
-      byName.delete(name);
-    }
+  for (let i = 0; i < length; i++) {
+    const name = controllers.get(elements[i]!)?.input.name;
+    if (name && !byName.has(name)) byName.set(name, []);
   }
   if (!byName.size) return;
 
-  const entries = Array.from(event.formData, ([name, value]) => {
-    const controller = byName.get(name)?.shift();
-    return [name, controller?.value ?? value] as const;
-  });
-  for (const name of new Set(event.formData.keys())) event.formData.delete(name);
-  for (const [name, value] of entries) event.formData.append(name, value);
+  // The document listener also sees unrelated forms. Only inspect successful
+  // controls for names that can actually need a substitution.
+  for (let i = 0; i < length; i++) {
+    const element = elements[i]!;
+    const name = element.getAttribute("name");
+    const group = name && byName.get(name);
+    if (!group) continue;
+    const count = entryCount(element);
+    const controller = controllers.get(element);
+    for (let index = 0; index < count; index++) group.push(controller);
+  }
+
+  let shared = false;
+  for (const [name, group] of byName) {
+    if (!group.some(Boolean) || formData.getAll(name).length !== group.length) {
+      // Submitters, dirname, custom elements, and earlier formdata listeners
+      // must use separate names: their entries cannot be mapped to inputs.
+      byName.delete(name);
+    } else if (group.length > 1) {
+      shared = true;
+    }
+  }
+  // set() preserves the position of a unique entry, but removes duplicates.
+  if (!shared) {
+    for (const [name, group] of byName) formData.set(name, group[0]!.value);
+    return;
+  }
+
+  const entries = Array.from(formData);
+  const names = new Set<string>();
+  // Walk both lists backwards so repeated names only need stack pops.
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i]!;
+    const name = entry[0];
+    names.add(name);
+    const field = byName.get(name)?.pop();
+    if (field) entry[1] = field.value;
+  }
+  for (const name of names) formData.delete(name);
+  for (const [name, value] of entries) formData.append(name, value);
 }
 
 export function settleReset(form: HTMLFormElement | null): void {

@@ -479,6 +479,35 @@ describe("Vue SecretInput", () => {
     expect(input.validationMessage).toBe("The value is too short.");
   });
 
+  it("synchronizes an accepted edit once after the model and rules change together", async () => {
+    const value = ref("a");
+    const minimum = ref(3);
+    const format = vi.fn(() => "Short");
+    const app = createApp(() =>
+      h(SecretInput, {
+        modelValue: value.value,
+        minlength: minimum.value,
+        validationMessages: { tooShort: format },
+        "onUpdate:modelValue": (next: string | undefined) => {
+          value.value = next ?? "";
+          minimum.value++;
+        },
+      }),
+    );
+    app.mount(container);
+    unmount = () => app.unmount();
+    await nextTick();
+    format.mockClear();
+    const input = container.querySelector("input")!;
+    insertText(input, "b");
+    await nextTick();
+    expect(value.value).toBe("ab");
+    expect(format.mock.calls).toEqual([
+      [expect.objectContaining({ valueLength: 2, minLength: 3 })],
+      [expect.objectContaining({ valueLength: 2, minLength: 4 })],
+    ]);
+  });
+
   it("lets the model callback clear an application error without suppressing remaining rules", async () => {
     const value = ref("AB");
     const error = ref("Server error");

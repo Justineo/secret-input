@@ -25,6 +25,17 @@ interface Snapshot {
   value: string;
 }
 
+interface FrameTree {
+  frame: { id: string; url: string };
+  childFrames?: FrameTree[];
+}
+
+interface AccessibleNode {
+  name?: { value: unknown };
+  role?: { value: unknown };
+  value?: { value: unknown };
+}
+
 let events: LoggedEvent[];
 let form: HTMLFormElement;
 let input: HTMLInputElement;
@@ -177,6 +188,20 @@ describe("secret input browser contract", () => {
     expect(snapshot().domValue).toBe("••••");
   });
 
+  it("never switches a fresh input to password, even temporarily", () => {
+    const editor = document.createElement("input");
+    // Blink and Gecko can remember a previous type even before the node is connected.
+    const types = new MutationObserver(() => {});
+    types.observe(editor, { attributeFilter: ["type"], attributeOldValue: true });
+    const controller = createSecretInput(editor, { value: "sample" });
+    controller.update({ revealed: true });
+    controller.update({ revealed: false });
+    const previous = types.takeRecords().map((record) => record.oldValue?.toLowerCase());
+    types.disconnect();
+    expect(previous).not.toContain("password");
+    expect(editor.type).toBe("text");
+  });
+
   it("handles keyboard insertion, selection replacement, and Unicode deletion", async () => {
     reset();
     await userEvent.type(input, "a你", { skipClick: true });
@@ -197,6 +222,105 @@ describe("secret input browser contract", () => {
     input.setSelectionRange(2, 2);
     await userEvent.keyboard("{Backspace}");
     expect(field.value).toBe("ab");
+  });
+
+  it.skipIf(!["chrome", "edge"].includes(server.browser))(
+    "exposes only the masks in Chromium's accessibility tree after refocus and concealment",
+    async () => {
+      const protocol = cdp();
+      const { frameTree } = (await protocol.send("Page.getFrameTree")) as { frameTree: FrameTree };
+      const frame = frameTree.childFrames?.find(({ frame }) => frame.url === location.href);
+      const value = "sample🔐e\u0301";
+      const masks = "•".repeat(8);
+      async function checkValue(expected: string): Promise<void> {
+        const { nodes } = (await protocol.send("Accessibility.getFullAXTree", {
+          frameId: frame?.frame.id ?? frameTree.frame.id,
+        })) as { nodes: AccessibleNode[] };
+        const editor = nodes.find(
+          (node) => node.role?.value === "textbox" && node.name?.value === "Secret",
+        );
+        expect(editor?.value?.value).toBe(expected);
+        if (expected === masks) expect(JSON.stringify(nodes)).not.toContain(value);
+      }
+      reset(value);
+      await checkValue(masks);
+      input.value = "unexpected";
+      input.dispatchEvent(new InputEvent("input", { inputType: "insertReplacementText" }));
+      await checkValue(masks);
+      field.update({ revealed: true });
+      await checkValue(value);
+      field.update({ revealed: false });
+      other.focus();
+      input.focus();
+      input.select();
+      await checkValue(masks);
+    },
+  );
+
+  it("keeps the native range during same-value sync and expands it only for a grapheme edit", () => {
+    reset("a👩‍💻b", false);
+    input.setSelectionRange(2, 4, "backward");
+    field.update({ value: field.value, minLength: 2 });
+    expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([
+      2,
+      4,
+      "backward",
+    ]);
+    beforeInput("insertText", "Z");
+    expect(field.value).toBe("aZb");
+    beforeInput("historyUndo");
+    field.update({ revealed: false });
+    expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([
+      1,
+      2,
+      "backward",
+    ]);
+  });
+
+  it("truncates long pastes at the boundary even if the first excluded unit joins the prefix", () => {
+    const prefix = "x".repeat(31);
+    for (const tail of ["e\u0301", "🔐", "👩‍💻", "🇦🇧"]) {
+      reset("ab", true, 34);
+      input.setSelectionRange(1, 1);
+      paste(prefix + tail + "a".repeat(65536));
+      expect(field.value).toBe("a" + prefix + "b");
+      expect(input.selectionStart).toBe(32);
+      expect(new FormData(form).get("secret")).toBe(field.value);
+      beforeInput("historyUndo");
+      expect(field.value).toBe("ab");
+    }
+  });
+
+  it("strips line breaks before fitting complete graphemes into a selection", () => {
+    reset("aXb", true, 5);
+    input.setSelectionRange(1, 2, "backward");
+    paste("\r\n".repeat(2048) + "q🇨\n🇳" + "a".repeat(65536));
+    expect(field.value).toBe("aqb");
+    expect(input.value).toBe("•••");
+    expect(events.find((event) => event.type === "input")?.data).toBe("q");
+    expect(new FormData(form).get("secret")).toBe("aqb");
+    beforeInput("historyUndo");
+    expect(field.value).toBe("aXb");
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 2]);
+  });
+
+  it("edits and restores the range between two clusters joined to a long token", () => {
+    const gap = "x".repeat(256);
+    const value = "\u0600" + gap + "\u0301";
+    reset(value);
+    expect(input.value).toBe("•".repeat(256));
+    input.setSelectionRange(1, 255, "backward");
+    field.update({ revealed: true });
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 256]);
+    beforeInput("insertText", "🇦🇧");
+    expect(field.value).toBe("\u0600x🇦🇧x\u0301");
+    expect(input.selectionStart).toBe(6);
+    field.update({ revealed: false });
+    expect(input.value).toBe("•••");
+    beforeInput("historyUndo");
+    expect(field.value).toBe(value);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 255]);
+    expect(new FormData(form).get("secret")).toBe(value);
   });
 
   it("applies native maxlength units without splitting Unicode input", () => {
@@ -343,6 +467,30 @@ describe("secret input browser contract", () => {
     },
   );
 
+  it("handles the plain Event sequence emitted during Chromium credential fill", () => {
+    reset("kept");
+    const errors: string[] = [];
+    const record = (event: ErrorEvent) => errors.push(event.message);
+    window.addEventListener("error", record);
+    try {
+      input.dispatchEvent(new Event("keydown", { bubbles: true }));
+      input.value = "browser-filled";
+      for (const type of ["input", "change", "keyup"]) {
+        input.dispatchEvent(new Event(type, { bubbles: true }));
+      }
+    } finally {
+      window.removeEventListener("error", record);
+    }
+    expect(errors).toEqual([]);
+    expect(events).toEqual([]);
+    expect(field.value).toBe("kept");
+    expect(input.value).toBe("••••");
+    beforeInput("insertText", "!");
+    expect(field.value).toBe("kept!");
+    beforeInput("historyUndo");
+    expect(field.value).toBe("kept");
+  });
+
   it("rejects simulated autofill mutations and submits the actual value", async () => {
     reset("kept");
     beforeInput("insertReplacementText", "autofilled");
@@ -404,6 +552,65 @@ describe("secret input browser contract", () => {
     await userEvent.click(input, clickOptions);
     await userEvent.keyboard(historyShortcut());
     expect(field.value).toBe("kept");
+  });
+
+  it("projects only unambiguous entries and follows renames and disabled controls", () => {
+    reset("actual");
+    form.insertAdjacentHTML("afterbegin", '<input name="ordinary" value="first">');
+    form.insertAdjacentHTML(
+      "beforeend",
+      '<input name="ordinary" value="last"><input name="secret" value="peer" disabled>',
+    );
+    const peer = form.querySelector<HTMLInputElement>("[disabled]")!;
+    expect(Array.from(new FormData(form))).toEqual([
+      ["ordinary", "first"],
+      ["secret", "actual"],
+      ["ordinary", "last"],
+    ]);
+    peer.disabled = false;
+    input.name = "new";
+    expect(new FormData(form).get("new")).toBe("actual");
+    expect(new FormData(form).get("secret")).toBe("peer");
+    const data = new FormData();
+    data.append("new", "unattributed");
+    data.append("new", "extra");
+    form.dispatchEvent(new FormDataEvent("formdata", { formData: data }));
+    expect(data.getAll("new")).toEqual(["unattributed", "extra"]);
+    input.disabled = true;
+    input.name = "secret";
+    expect(new FormData(form).getAll("secret")).toEqual(["peer"]);
+  });
+
+  it("distinguishes name and ID matches across the form owner boundary", () => {
+    reset("actual");
+    input.name = "namedItem";
+    form.insertAdjacentHTML("afterbegin", '<input id="namedItem" name="ordinary" value="keep">');
+    form.insertAdjacentHTML("afterend", '<input form="form" name="namedItem" value="peer">');
+    expect([...new FormData(form)]).toEqual([
+      ["ordinary", "keep"],
+      ["namedItem", "actual"],
+      ["namedItem", "peer"],
+    ]);
+    input.name = "ordinary";
+    expect(new FormData(form).getAll("ordinary")).toEqual(["keep", "actual"]);
+    expect(new FormData(form).get("namedItem")).toBe("peer");
+  });
+
+  it("follows an explicit form owner independently of the surrounding form", () => {
+    const owner = document.createElement("form");
+    owner.id = "keys";
+    form.before(owner);
+    input.setAttribute("form", owner.id);
+    input.insertAdjacentHTML("afterend", '<input type="password" name="confirm" required>');
+    field.update({ value: "draft", defaultValue: "base", required: true });
+    expect([...new FormData(form)]).toEqual([["confirm", ""]]);
+    expect([...new FormData(owner)]).toEqual([["secret", "draft"]]);
+    expect(form.checkValidity()).toBe(false);
+    expect(owner.checkValidity()).toBe(true);
+    form.reset();
+    expect(field.value).toBe("draft");
+    owner.reset();
+    expect(field.value).toBe("base");
   });
 
   it("keeps mixed same-name controls, files, submitters, and entry order", async () => {
@@ -473,6 +680,25 @@ describe("secret input browser contract", () => {
     expect(input.value).toBe("•••••");
     expect(input.checkValidity()).toBe(true);
     expect([input.selectionStart, input.selectionEnd]).toEqual([5, 5]);
+  });
+
+  it("inserts at the edit caret after a formatter sets an application error", () => {
+    reset("abc");
+    field.update({
+      minLength: 3,
+      validationMessages: {
+        tooShort: () => {
+          field.update({ customValidity: "Check with server" });
+          return "Stale";
+        },
+      },
+    });
+    input.setSelectionRange(1, 2);
+    beforeInput("deleteContentBackward");
+    expect(input.validationMessage).toBe("Check with server");
+    beforeInput("insertText", "b");
+    expect(field.value).toBe("abc");
+    expect(new FormData(form).get("secret")).toBe("abc");
   });
 
   it("preserves rule enforcement and accepted edits when a message formatter throws", async () => {
@@ -697,6 +923,28 @@ describe("secret input browser contract", () => {
     expect(seen).toEqual(["change:x", "submit:x", "submit:x"]);
     await userEvent.click(other, clickOptions);
     expect(events.filter((event) => event.type === "change")).toHaveLength(1);
+  });
+
+  it("preserves native Enter submission without a submit button", async () => {
+    reset();
+    const submissions: (FormDataEntryValue | null)[] = [];
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      submissions.push(new FormData(form).get("secret"));
+    });
+
+    await userEvent.type(input, "x", { skipClick: true });
+    await userEvent.keyboard("{Enter}");
+    expect(submissions).toEqual(["x"]);
+
+    const second = document.createElement("input");
+    form.append(second);
+    await userEvent.keyboard("{Enter}");
+    expect(submissions).toEqual(["x"]);
+
+    second.remove();
+    await userEvent.keyboard("{Enter}");
+    expect(submissions).toEqual(["x", "x"]);
   });
 
   it("does not commit or submit when Enter is canceled on keydown", async () => {

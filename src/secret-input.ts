@@ -6,13 +6,7 @@ import {
   settleReset,
 } from "./form.ts";
 import type { ManagedField } from "./form.ts";
-import {
-  graphemeIndexAtOffset,
-  nextWordBoundary,
-  offsetAtGraphemeIndex,
-  previousWordBoundary,
-  splitGraphemes,
-} from "./graphemes.ts";
+import { Graphemes, singleLine } from "./graphemes.ts";
 import { createHistory, historyInputType } from "./history.ts";
 import type { Selection } from "./history.ts";
 import { passwordManagerAttributes } from "./password-manager.ts";
@@ -21,16 +15,12 @@ import type { ValidationRules } from "./validation.ts";
 
 const MASK = "•";
 
-function sanitize(value: string): string {
-  return value.replace(/[\r\n]/gu, "");
-}
-
-function normalizeValue(value: string | undefined): string {
-  return sanitize(String(value ?? ""));
+function normalizeValue(value: string | undefined, current = ""): string {
+  return value === current ? current : singleLine(String(value ?? ""));
 }
 
 export function redact(value: string): string {
-  return MASK.repeat(splitGraphemes(sanitize(value)).length);
+  return MASK.repeat(new Graphemes(singleLine(value)).length);
 }
 
 export interface SecretInputOptions extends ValidationRules {
@@ -111,18 +101,16 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
   let composition: Selection | undefined;
   let canceledCompositionRange: Selection | undefined;
   let customValidity = String(options.customValidity ?? "");
-  let defaultValue = normalizeValue(options.defaultValue ?? options.value);
-  let dirtySinceCommit = false;
+  let text = new Graphemes(normalizeValue(options.value ?? options.defaultValue));
+  let defaultValue = normalizeValue(options.defaultValue ?? text.value, text.value);
   let dispatchingChange: Event | undefined;
   let dispatchingInput: InputEvent | undefined;
   let pendingOperation: PendingOperation | undefined;
   let revealed = options.revealed ?? false;
   let renderRevision = 0;
   let skipCompositionCommit = false;
-  let value = normalizeValue(options.value ?? options.defaultValue);
-  let valueAtCommit = value;
-  let segmentedValue = value;
-  let valueParts = splitGraphemes(value);
+  let valueAtCommit = text.value;
+  let mask = "";
 
   const rules: ValidationRules = {
     pattern: options.pattern,
@@ -132,16 +120,10 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
   };
   input.required = options.required ?? false;
 
-  function getParts(): readonly string[] {
-    if (segmentedValue !== value) {
-      segmentedValue = value;
-      valueParts = splitGraphemes(value);
-    }
-    return valueParts;
-  }
-
   function presentation(): string {
-    return revealed ? value : MASK.repeat(getParts().length);
+    if (revealed) return text.value;
+    if (mask.length !== text.length) mask = MASK.repeat(text.length);
+    return mask;
   }
 
   function clearPendingInput(): void {
@@ -151,53 +133,55 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
     skipCompositionCommit = false;
   }
 
-  function reset(): void {
+  function replaceValue(nextValue: string): Selection {
     clearPendingInput();
-    value = defaultValue;
-    render(collapsed(getParts().length));
-    valueAtCommit = value;
     history.clear();
-    dirtySinceCommit = false;
+    if (nextValue !== text.value) text = new Graphemes(nextValue);
+    valueAtCommit = text.value;
+    return collapsed(text.length);
+  }
+
+  function reset(): void {
+    // Reset always ends the edit session, even at the default value.
+    render(replaceValue(defaultValue));
   }
 
   function update(patch: SecretInputOptions): void {
     validateLengths(patch);
     settleReset(input.form);
-    const currentSelection = selection();
-    const nextValue = "value" in patch ? normalizeValue(patch.value) : value;
+    const nextValue = "value" in patch ? normalizeValue(patch.value, text.value) : text.value;
     const nextRevealed = "revealed" in patch ? Boolean(patch.revealed) : revealed;
-    const valueChanged = nextValue !== value;
-    if (valueChanged) {
-      clearPendingInput();
-      history.clear();
-      value = nextValue;
-      valueAtCommit = value;
-      dirtySinceCommit = false;
+    let target: Selection | undefined;
+    if (nextValue !== text.value) {
+      target = replaceValue(nextValue);
     } else if (nextRevealed !== revealed) {
+      target = selection();
       clearPendingInput();
       history.breakGroup();
     }
     revealed = nextRevealed;
-    if ("defaultValue" in patch) defaultValue = normalizeValue(patch.defaultValue);
-    if ("required" in patch) input.required = patch.required ?? false;
+    if ("defaultValue" in patch && patch.defaultValue !== defaultValue) {
+      defaultValue = normalizeValue(patch.defaultValue, text.value);
+    }
+    if ("required" in patch && input.required !== Boolean(patch.required)) {
+      input.required = patch.required ?? false;
+    }
     if ("customValidity" in patch) customValidity = String(patch.customValidity ?? "");
     if ("pattern" in patch) rules.pattern = patch.pattern;
     if ("minLength" in patch) rules.minLength = patch.minLength;
     if ("maxLength" in patch) rules.maxLength = patch.maxLength;
     if ("validationMessages" in patch) rules.validationMessages = patch.validationMessages;
     installFormHandlers(input);
-    render(valueChanged ? collapsed(getParts().length) : currentSelection);
+    render(target);
   }
 
   function selection(): Selection {
-    const parts = getParts();
-    const length = parts.length;
+    const { length } = text;
     const startOffset = input.selectionStart ?? length;
     const endOffset = input.selectionEnd ?? startOffset;
-    const start = revealed ? graphemeIndexAtOffset(parts, startOffset) : startOffset;
-    const end = revealed
-      ? graphemeIndexAtOffset(parts, endOffset, endOffset > startOffset)
-      : endOffset;
+    const start = revealed ? text.indexAt(startOffset) : startOffset;
+    const end =
+      endOffset === startOffset ? start : revealed ? text.indexAt(endOffset, true) : endOffset;
     const safeStart = clamp(start, 0, length);
 
     return {
@@ -210,20 +194,13 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
   function render(targetSelection?: Selection): void {
     const revision = ++renderRevision;
     const nextPresentation = presentation();
-    if (input.value !== nextPresentation) input.value = nextPresentation;
-    const message = customValidity || validate(value, rules);
-    // A formatter can trigger an update; keep the newer validity and selection.
-    if (revision !== renderRevision) return;
-    // The native slot can be changed outside the controller. Barred controls
-    // hide their validationMessage until they become editable again.
-    if (
-      !input.willValidate ||
-      input.validity.customError !== Boolean(message) ||
-      (message && input.validationMessage !== message)
-    ) {
-      input.setCustomValidity(message);
+    if (input.value !== nextPresentation) {
+      // A value write moves the native caret. Read it only when a repair needs it.
+      targetSelection ??= selection();
+      input.value = nextPresentation;
     }
-
+    // Finish the caret movement before a formatter can synchronously update
+    // validation or toggle reveal using the current selection.
     if (targetSelection) {
       if (pendingOperation?.kind === "applied") {
         // Keep applied selection in sync before renderSelection triggers
@@ -235,15 +212,25 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
         };
       }
       renderSelection(targetSelection);
+      if (revision !== renderRevision) return;
+    }
+
+    const message = customValidity || validate(text.value, rules);
+    if (revision !== renderRevision) return;
+    // The native slot can be changed outside the controller. Barred controls
+    // hide their validationMessage until they become editable again.
+    if (
+      !input.willValidate ||
+      input.validity.customError !== Boolean(message) ||
+      (message && input.validationMessage !== message)
+    ) {
+      input.setCustomValidity(message);
     }
   }
 
   function renderSelection(targetSelection: Selection): void {
-    const parts = getParts();
-    const start = revealed
-      ? offsetAtGraphemeIndex(parts, targetSelection.start)
-      : targetSelection.start;
-    const end = revealed ? offsetAtGraphemeIndex(parts, targetSelection.end) : targetSelection.end;
+    const start = revealed ? text.offsetAt(targetSelection.start) : targetSelection.start;
+    const end = revealed ? text.offsetAt(targetSelection.end) : targetSelection.end;
     if (
       input.selectionStart !== start ||
       input.selectionEnd !== end ||
@@ -255,27 +242,13 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
 
   function replace(edit: Edit, insertedText: string, start = edit.start, end = edit.end): void {
     const { inputType } = edit;
-    const parts = getParts();
-    const safeStart = clamp(start, 0, parts.length);
-    const safeEnd = clamp(end, safeStart, parts.length);
-    const prefix = parts.slice(0, safeStart).join("");
-    const suffix = parts.slice(safeEnd).join("");
-    let insertedParts = splitGraphemes(sanitize(insertedText));
-    const maxLength = rules.maxLength ?? -1;
-
-    if (maxLength >= 0) {
-      const available = Math.max(maxLength - prefix.length - suffix.length, 0);
-      let insertedLength = 0;
-      const firstOverflow = insertedParts.findIndex((part) => {
-        insertedLength += part.length;
-        return insertedLength > available;
-      });
-      if (firstOverflow >= 0) {
-        insertedParts = insertedParts.slice(0, firstOverflow);
-      }
-    }
-
-    const inserted = insertedParts.join("");
+    const { value } = text;
+    const from = text.offsetAt(start);
+    const to = text.offsetAt(end);
+    const retained = value.length - (to - from);
+    const inserted = insertedText
+      ? singleLine(insertedText, (rules.maxLength ?? Infinity) - retained)
+      : "";
     // Reject an insertion that cannot contribute any text. It must not turn
     // into a deletion of the selection or move the next edit to another range.
     if (insertedText && !inserted) {
@@ -283,14 +256,13 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
       render(edit);
       return;
     }
-    const nextValue = prefix + inserted + suffix;
+    const nextValue = value.slice(0, from) + inserted + value.slice(to);
     // Segmentation can change across either splice boundary (combining marks,
     // regional indicators, ZWJ sequences). Map the resulting UTF-16 offset.
-    const nextOffset = prefix.length + inserted.length;
-    const nextParts = splitGraphemes(nextValue);
-    const nextCaret = graphemeIndexAtOffset(nextParts, nextOffset, true);
+    const next = nextValue === value ? text : new Graphemes(nextValue);
+    const nextCaret = next.indexAt(from + inserted.length, true);
 
-    if (nextValue === value) {
+    if (next === text) {
       history.breakGroup();
       render(collapsed(nextCaret));
       return;
@@ -307,10 +279,7 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
       { value: nextValue, ...collapsed(nextCaret) },
     );
 
-    value = nextValue;
-    segmentedValue = value;
-    valueParts = nextParts;
-    dirtySinceCommit = true;
+    text = next;
     render(collapsed(nextCaret));
     dispatchInput(inputType, inserted || null);
   }
@@ -346,8 +315,7 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
       return;
     }
 
-    value = snapshot.value;
-    dirtySinceCommit = true;
+    text = new Graphemes(snapshot.value);
     render(snapshot);
     dispatchInput(inputType, null);
   }
@@ -390,7 +358,6 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
       return;
     }
 
-    const parts = getParts();
     let insertedText = "";
     switch (inputType) {
       case "insertCompositionText": {
@@ -433,13 +400,13 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
         start = start === end ? Math.max(start - 1, 0) : start;
         break;
       case "deleteContentForward":
-        end = start === end ? Math.min(end + 1, parts.length) : end;
+        end = start === end ? Math.min(end + 1, text.length) : end;
         break;
       case "deleteWordBackward":
-        if (start === end) start = revealed ? previousWordBoundary(parts, start) : 0;
+        if (start === end) start = revealed ? text.wordBoundary(start, -1) : 0;
         break;
       case "deleteWordForward":
-        if (start === end) end = revealed ? nextWordBoundary(parts, end) : parts.length;
+        if (start === end) end = revealed ? text.wordBoundary(end, 1) : text.length;
         break;
       case "deleteContent":
         break;
@@ -456,11 +423,11 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
         break;
       case "deleteHardLineForward":
       case "deleteSoftLineForward":
-        if (start === end) end = parts.length;
+        if (start === end) end = text.length;
         break;
       case "deleteEntireSoftLine":
         start = 0;
-        end = parts.length;
+        end = text.length;
         break;
       default:
         // Autocorrection, autofill-like replacement, and unknown mutations do
@@ -569,6 +536,8 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
   function handleKeyDown(event: KeyboardEvent): void {
     settleReset(input.form);
     pendingOperation = undefined;
+    // Chromium can dispatch a trusted plain Event named "keydown" during autofill.
+    if (typeof event.key !== "string") return;
     const key = event.key.toLowerCase();
     if (
       key.startsWith("arrow") ||
@@ -713,8 +682,7 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
     pendingOperation = undefined;
     installFormHandlers(input);
     history.breakGroup();
-    valueAtCommit = value;
-    dirtySinceCommit = false;
+    valueAtCommit = text.value;
     render();
   }
 
@@ -727,12 +695,8 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
 
   function commitChange(): void {
     history.breakGroup();
-    const changed = dirtySinceCommit && value !== valueAtCommit;
-    dirtySinceCommit = false;
-    valueAtCommit = value;
-    if (!changed) {
-      return;
-    }
+    if (text.value === valueAtCommit) return;
+    valueAtCommit = text.value;
     const event = new Event("change", { bubbles: true });
     const previous = dispatchingChange;
     dispatchingChange = event;
@@ -761,13 +725,13 @@ function createController(input: HTMLInputElement, options: SecretInputOptions):
   input.addEventListener("focus", handleFocus);
   input.addEventListener("blur", handleBlur);
 
-  render();
+  render(collapsed(text.length));
 
   return {
     input,
     get value() {
       settleReset(input.form);
-      return value;
+      return text.value;
     },
     get defaultValue() {
       return defaultValue;

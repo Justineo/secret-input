@@ -6,7 +6,7 @@ import type { ComponentPropsWithoutRef, InputEvent, ReactElement, Ref } from "re
 import { createSecretInput, redact } from "./secret-input.ts";
 import type { SecretInputController } from "./secret-input.ts";
 import type { ValidationMessages } from "./validation.ts";
-import { passwordManagerAttributes } from "./password-manager.ts";
+import { inputAttributes } from "./password-manager.ts";
 
 type ValueProps =
   | { value: string; defaultValue?: never }
@@ -111,14 +111,13 @@ export function SecretInput({
       onChange?.(field.value);
       onInput?.(event);
     } finally {
-      queueMicrotask(() => {
-        if (initial.controlled && controller.current === field) {
-          field.update({
-            value: controlledValue.current ?? "",
-            defaultValue: controlledValue.current ?? "",
-          });
-        }
-      });
+      if (initial.controlled) {
+        queueMicrotask(() => {
+          if (controller.current !== field) return;
+          const committed = controlledValue.current ?? "";
+          field.update({ value: committed, defaultValue: committed });
+        });
+      }
     }
   };
 
@@ -126,10 +125,9 @@ export function SecretInput({
     autoCapitalize: "off",
     autoCorrect: "off",
     spellCheck: false,
-    ...props,
+    ...inputAttributes(props),
     readOnly: !ready || props.readOnly,
     required,
-    ...passwordManagerAttributes,
     autoComplete: "off",
     defaultValue: initial.presentation,
     onInput: handleInput,

@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { nextTick, shallowRef, useModel, watch } from "vue";
+import { shallowRef, triggerRef, useModel, watch } from "vue";
 import type { ComponentPublicInstance, InputHTMLAttributes } from "vue";
 
 import { createSecretInput, redact } from "../secret-input.ts";
 import type { SecretInputController, SecretInputOptions } from "../secret-input.ts";
 import type { ValidationMessages } from "../validation.ts";
-import { passwordManagerAttributes } from "../password-manager.ts";
+import { inputAttributes } from "../password-manager.ts";
 
 defineOptions({
   inheritAttrs: false,
@@ -81,15 +81,16 @@ function getOptions(): SecretInputOptions {
   };
 }
 
-function sync(): void {
-  controller.value?.update(getOptions());
-}
+// Rejected edits and attribute-only renders may leave every option unchanged.
+// Schedule them through the same post-flush watcher as model and rule changes.
+const refresh = shallowRef<void>();
+watch([getOptions, refresh], ([options]) => controller.value?.update(options), { flush: "post" });
 
 function setInput(node: Element | ComponentPublicInstance | null): void {
   // This ref belongs to the template's native input, including during iframe hydration.
   const element = node as HTMLInputElement | null;
   if (element === controller.value?.input) {
-    sync();
+    triggerRef(refresh);
     return;
   }
   controller.value?.input.removeEventListener("change", handleChange);
@@ -119,10 +120,8 @@ function handleInput(event: InputEvent): void {
 
   model.value = controller.value.value;
   emit("input", event);
-  void nextTick(sync);
+  triggerRef(refresh);
 }
-
-watch(getOptions, sync, { flush: "post" });
 </script>
 
 <template>
@@ -131,7 +130,7 @@ watch(getOptions, sync, { flush: "post" });
     autocapitalize="off"
     autocorrect="off"
     spellcheck="false"
-    v-bind="{ ...$attrs, ...passwordManagerAttributes }"
+    v-bind="inputAttributes($attrs)"
     style="ime-mode: disabled"
     :readonly="!controller || props.readonly || props.readOnly"
     :required="props.required"

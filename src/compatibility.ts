@@ -207,9 +207,9 @@ export function renderSupportMatrix(): void {
   }
   const detailOutput = document.querySelector<HTMLElement>("#support-detail")!;
   const columns = body.closest("table")!.querySelectorAll<HTMLTableCellElement>("thead th");
-  let selectedButton: HTMLButtonElement | undefined;
   let tabStop: HTMLButtonElement | undefined;
   const buttonRows: HTMLButtonElement[][] = [];
+  const cells = new Map<HTMLButtonElement, { row: number; column: number; details: string[] }>();
 
   for (const [rowIndex, row] of supportMatrix.entries()) {
     const rowButtons: HTMLButtonElement[] = [];
@@ -261,60 +261,7 @@ export function renderSupportMatrix(): void {
         } else {
           button.append(icon);
         }
-        const showDetail = () => {
-          if (tabStop) tabStop.tabIndex = -1;
-          button.tabIndex = 0;
-          tabStop = button;
-          if (selectedButton === button) return;
-          selectedButton?.removeAttribute("aria-current");
-          button.setAttribute("aria-current", "true");
-          selectedButton = button;
-
-          const notes = document.createElement("ul");
-          notes.className = "support-detail-notes";
-          for (const detail of details) {
-            const note = document.createElement("li");
-            note.textContent = detail;
-            notes.append(note);
-          }
-          detailOutput.replaceChildren(notes);
-        };
-        button.addEventListener("keydown", (event) => {
-          if (
-            event.defaultPrevented ||
-            event.altKey ||
-            event.ctrlKey ||
-            event.metaKey ||
-            event.shiftKey
-          ) {
-            return;
-          }
-          let nextRow = rowIndex;
-          let nextColumn = columnIndex;
-          switch (event.key) {
-            case "ArrowLeft":
-              nextColumn -= 1;
-              break;
-            case "ArrowRight":
-              nextColumn += 1;
-              break;
-            case "ArrowUp":
-              nextRow -= 1;
-              break;
-            case "ArrowDown":
-              nextRow += 1;
-              break;
-            default:
-              return;
-          }
-          event.preventDefault();
-          const next = buttonRows[nextRow]?.[nextColumn];
-          if (!next) return;
-          next.focus({ preventScroll: true });
-          next.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-        });
-        button.addEventListener("focus", showDetail);
-        button.addEventListener("click", showDetail);
+        cells.set(button, { row: rowIndex, column: columnIndex, details });
         group.append(button);
       }
 
@@ -324,4 +271,58 @@ export function renderSupportMatrix(): void {
 
     body.append(tableRow);
   }
+
+  function showDetail(event: Event): void {
+    const button = event.target instanceof Element ? event.target.closest("button") : null;
+    if (!button || button.hasAttribute("aria-current")) return;
+    const cell = cells.get(button);
+    if (!cell) return;
+    if (tabStop && tabStop !== button) {
+      tabStop.tabIndex = -1;
+      tabStop.removeAttribute("aria-current");
+      button.tabIndex = 0;
+      tabStop = button;
+    }
+    button.setAttribute("aria-current", "true");
+    const notes = document.createElement("ul");
+    notes.className = "support-detail-notes";
+    for (const detail of cell.details) {
+      const note = document.createElement("li");
+      note.textContent = detail;
+      notes.append(note);
+    }
+    detailOutput.replaceChildren(notes);
+  }
+
+  body.addEventListener("focus", showDetail, true);
+  body.addEventListener("click", showDetail);
+  body.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    if (!(event.target instanceof HTMLButtonElement)) return;
+    const cell = cells.get(event.target);
+    if (!cell) return;
+    let { row, column } = cell;
+    switch (event.key) {
+      case "ArrowLeft":
+        column--;
+        break;
+      case "ArrowRight":
+        column++;
+        break;
+      case "ArrowUp":
+        row--;
+        break;
+      case "ArrowDown":
+        row++;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    const next = buttonRows[row]?.[column];
+    if (!next) return;
+    next.focus({ preventScroll: true });
+    next.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  });
 }

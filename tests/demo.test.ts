@@ -217,7 +217,7 @@ describe("demo initialization", () => {
     const last = document.querySelector<HTMLButtonElement>(
       ".browser-support .browser-detail:last-child",
     )!;
-    last.click();
+    last.querySelector("img")!.click();
     expect(
       [...document.querySelectorAll(".support-detail-notes li")].map((item) => item.textContent),
     ).toEqual(["Safari requires user action to fill."]);
@@ -403,10 +403,34 @@ describe("demo initialization", () => {
     expect(localStorage.getItem(storageKey)).toBeNull();
   });
 
-  it("leaves the textarea experiment read-only when CSS masking is unavailable", async () => {
+  it.each(["attribute", "descendant"])(
+    "detects a late extension %s after setup is ready",
+    async (kind) => {
+      await import("../src/demo.ts");
+      await vi.advanceTimersByTimeAsync(500);
+      const submit = element<HTMLButtonElement>("#continue-setup");
+      expect(submit.disabled).toBe(false);
+      if (kind === "attribute") {
+        element("#setup-password").setAttribute("data-bitwarden-watching", "");
+      } else {
+        const wrapper = document.createElement("div");
+        wrapper.append(document.createElement("bw-inline-menu"));
+        document.body.append(wrapper);
+      }
+      await vi.advanceTimersByTimeAsync(1);
+      expect(submit.disabled).toBe(true);
+      expect(element("#password-manager-warning").textContent).toContain("Bitwarden");
+    },
+  );
+
+  it("leaves both CSS experiments read-only when CSS masking is unavailable", async () => {
     vi.stubGlobal("CSS", { supports: () => false, escape: CSS.escape });
     const { initializeComparison } = await import("../src/comparison.ts");
     initializeComparison(element<HTMLElement>("#demo-root"), () => {});
+    const input = element<HTMLInputElement>("#css-signing-secret");
+    expect(input.readOnly).toBe(true);
+    expect(input.getAttribute("aria-describedby")).toBe("css-status");
+    expect(element<HTMLElement>("#css-status").hidden).toBe(false);
     expect(element<HTMLTextAreaElement>("#textarea-signing-secret").readOnly).toBe(true);
     expect(element("#textarea-status").textContent).toContain("CSS masking is unavailable");
   });

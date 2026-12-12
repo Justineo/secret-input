@@ -429,6 +429,25 @@ describe("controller validation", () => {
     expect(input.validationMessage).toBe("Server error");
   });
 
+  it("restores the edit caret before a formatter can issue a nested validity patch", () => {
+    const { field, input } = createField({ value: "abc" });
+    field.update({
+      minLength: 3,
+      validationMessages: {
+        tooShort: () => {
+          field.update({ customValidity: "Check with server" });
+          return "Stale";
+        },
+      },
+    });
+    input.setSelectionRange(1, 2);
+    beforeInput(input, "deleteContentBackward");
+    expect(input.validationMessage).toBe("Check with server");
+    expect(input.selectionStart).toBe(1);
+    beforeInput(input, "insertText", "b");
+    expect(field.value).toBe("abc");
+  });
+
   it("finishes updates, edits, history, and reset when a formatter throws", async () => {
     const { field, input, form } = createField({
       value: "ABC",
@@ -608,6 +627,28 @@ describe("controller validation", () => {
       } finally {
         readMessage.mockRestore();
       }
+    } finally {
+      createElement.mockRestore();
+    }
+  });
+
+  it("reuses the native pattern check across length changes but refreshes formatter arguments", () => {
+    const { field, input } = createField({ value: "abc" });
+    const createElement = vi.spyOn(document, "createElement");
+    try {
+      field.update({
+        pattern: "[0-9]+",
+        validationMessages: { patternMismatch: ({ minLength }) => "Digits, minimum " + minLength },
+      });
+      const probe = createElement.mock.results[0]?.value as HTMLInputElement;
+      const writes = vi.spyOn(probe, "value", "set");
+      field.update({ minLength: 4 });
+      expect(input.validationMessage).toBe("Digits, minimum 4");
+      expect(writes).not.toHaveBeenCalled();
+      field.update({ value: "123" });
+      expect(input.validationMessage).toBe("The value is too short.");
+      expect(probe.value).toBe("");
+      writes.mockRestore();
     } finally {
       createElement.mockRestore();
     }

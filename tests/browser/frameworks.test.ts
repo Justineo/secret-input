@@ -106,10 +106,19 @@ describe("framework input browser contract", () => {
     "%s blocks editing until hydration attaches the controller",
     async (framework) => {
       const changes: string[] = [];
+      // Props spread from a host form can use either framework's spelling.
+      const attrs = {
+        name: "password",
+        [framework === "React" ? "autocomplete" : "autoComplete"]: "current-password",
+        "DATA-FORM-TYPE": "password",
+        TYPE: "password",
+        VALUE: "foreign",
+      };
       let hydrate: () => void;
       unmount = () => {};
       if (framework === "React") {
         const element = createElement(ReactSecretInput, {
+          ...attrs,
           defaultValue: "",
           onChange: (value) => changes.push(value),
         });
@@ -120,6 +129,7 @@ describe("framework input browser contract", () => {
         };
       } else {
         const props = {
+          ...attrs,
           "onUpdate:modelValue": (value: string | undefined) => changes.push(value ?? ""),
         };
         container.innerHTML = await renderVueToString(createSSRApp(VueSecretInput, props));
@@ -131,6 +141,9 @@ describe("framework input browser contract", () => {
       }
       const input = field();
       expect(input.readOnly).toBe(true);
+      expect(input.name).toBe("password");
+      expect(input.autocomplete).toBe("off");
+      expect(input.getAttribute("data-form-type")).toBe("other");
       expect(input.type).toBe("text");
       await page.elementLocator(input).click(clickOptions);
       await userEvent.keyboard("before");
@@ -139,6 +152,9 @@ describe("framework input browser contract", () => {
       hydrate();
       await expect.poll(() => input.readOnly).toBe(false);
       expect(field()).toBe(input);
+      expect(input.autocomplete).toBe("off");
+      expect(input.getAttribute("data-form-type")).toBe("other");
+      expect(input.type).toBe("text");
       expect(document.activeElement).toBe(input);
       await userEvent.keyboard("after");
       expect(input.value).toBe("•••••");

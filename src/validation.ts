@@ -29,23 +29,38 @@ export function createValidation(
   input: HTMLInputElement,
 ): (value: string, rules: ValidationRules) => string {
   let validator: HTMLInputElement | undefined;
-  let previous: readonly unknown[] | undefined;
-  let failure: Failure | undefined;
+  let previous: { value: string; message: string } | undefined;
 
-  function nativeMessage(value: string, pattern: string | undefined, required = false): string {
-    if (!validator || validator.ownerDocument !== input.ownerDocument) {
-      validator = input.ownerDocument.createElement("input");
+  function nativeMessage(value: string, pattern?: string): string {
+    const { title, lang, ownerDocument } = input;
+    if (!validator || validator.ownerDocument !== ownerDocument) {
+      validator = ownerDocument.createElement("input");
       validator.type = "password";
+      previous = undefined;
     }
     const probe = validator;
-    probe.title = input.title;
-    probe.lang = input.lang;
-    probe.required = required;
-    if (pattern === undefined) probe.removeAttribute("pattern");
-    else probe.pattern = pattern;
+    // The probe's configuration is the cache key for native wording. Keep
+    // absent and empty patterns distinct, and leave unchanged attributes alone.
+    const titleChanged = probe.title !== title;
+    const langChanged = probe.lang !== lang;
+    const patternChanged = probe.getAttribute("pattern") !== (pattern ?? null);
+    if (previous?.value === value && !titleChanged && !langChanged && !patternChanged) {
+      return previous.message;
+    }
+    previous = undefined;
+    if (titleChanged) probe.title = title;
+    if (langChanged) probe.lang = lang;
+    if (patternChanged) {
+      if (pattern === undefined) probe.removeAttribute("pattern");
+      else probe.pattern = pattern;
+    }
+    const required = pattern === undefined;
+    if (probe.required !== required) probe.required = required;
     try {
       probe.value = value;
-      return probe.validationMessage;
+      const message = probe.validationMessage;
+      previous = { value, message };
+      return message;
     } finally {
       probe.value = "";
     }
@@ -62,7 +77,7 @@ export function createValidation(
       if (!input.required) return;
       return {
         type: "valueMissing",
-        defaultMessage: needsRequiredMessage ? nativeMessage("", undefined, true) : "",
+        defaultMessage: needsRequiredMessage ? nativeMessage("") : "",
       };
     }
     if (pattern !== undefined) {
@@ -80,21 +95,8 @@ export function createValidation(
 
   return (value, { pattern, minLength = 0, maxLength, validationMessages }): string => {
     const needsRequiredMessage = typeof validationMessages?.valueMissing === "function";
-    const dependencies = [
-      value,
-      pattern,
-      minLength,
-      maxLength,
-      input.required,
-      needsRequiredMessage,
-      input.title,
-      input.lang,
-      input.ownerDocument,
-    ];
-    if (!previous?.every((dependency, index) => dependency === dependencies[index])) {
-      failure = getFailure(value, pattern, minLength, maxLength, needsRequiredMessage);
-      previous = dependencies;
-    }
+    if (previous && previous.value !== value) previous = undefined;
+    const failure = getFailure(value, pattern, minLength, maxLength, needsRequiredMessage);
     if (!failure) return "";
     const override = validationMessages?.[failure.type];
     // Re-evaluate formatters on synchronization, while caching native checks.

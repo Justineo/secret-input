@@ -1,6 +1,6 @@
 # Home page performance
 
-The site stays on Vite with native HTML, CSS, and TypeScript. Product copy and the usage example render without JavaScript. The setup entry handles stage selection and the extension guard. The comparison module and stylesheet warm on the first setup focus, while its fields and browser icons appear only after submission. Native scrolling replaces the scrollbar runtime.
+The site stays on Vite with native HTML, CSS, and TypeScript. Product copy and the usage example render without JavaScript. The setup entry handles stage selection and the extension guard. The compatibility table and browser icons load independently. The comparison module and stylesheet warm on the first setup focus, and its fields appear after submission. See the [controller and demo review](performance-review.md) for the December 2026 measurements. Native scrolling replaces the scrollbar runtime.
 
 The production build inlines the small home stylesheet to remove a render-blocking request. Geist remains a self-hosted variable font. The Geist Mono code sample uses a 5,980-byte regular-weight ASCII/bullet subset. Both use optional font display, with system fallbacks when a font arrives too late.
 

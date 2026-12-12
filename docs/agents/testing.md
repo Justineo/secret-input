@@ -6,6 +6,8 @@ Test all three acceptance gates. Use a normal profile with a working saved-crede
 
 ### Mobile keyboard and credential checks
 
+For the [single-input comparison](../before-password-gate-results.md#standalone-and-service-password-inputs), open `/tests/manual/service-credentials.html?single&native` and then `?single`. Both use one field labeled Password with the same `name="password"`. Check credential writes and menu visibility separately before comparing the submitted value.
+
 Run the Vite dev server and open `/tests/manual/service-credentials.html`. The form has a named service username and password. It checks the submitted string locally and shows only Match or Mismatch. For credential testing, first save a disposable same-origin login using the demo setup. Open the configuration fixture with `?native` and confirm that the saved credential can be offered. Then use the controller fixture without that parameter. Observe both fields on load, focus, clear, and reload. Record automatic fills, credential suggestions, and ordinary keyboard predictions separately. A missing positive control leaves the credential result unverified.
 
 - **Android Emulator.** Use a Play Store AVD with Chrome and Gboard installed. Select Gboard as the active IME (`adb shell settings get secure default_input_method`), enable English and Chinese Pinyin, and tap its onscreen keys and candidates. With the dev server on port 5173, `adb reverse tcp:5173 tcp:5173` exposes it at `http://localhost:5173` on the AVD. Record Android image, Chrome and Gboard versions, language and prediction settings. [Android virtual devices](https://developer.android.com/studio/run/managing-avds)
@@ -40,6 +42,8 @@ In the default case Chrome identified `api_key` as the username, marked both fie
 Use [the pairing matrix fixture](../../tests/manual/pairing.html?kind=secret) or [the manual before-password fixture](../../tests/manual/before-password.html) to verify the current text-input controller in same-form, unowned, and service-credential layouts. Measure both fields on load and reload before interacting, verify focus menus in browser UI, and record actual screen-reader speech separately from accessibility values. See the [desktop results and historical textarea comparison](../before-password-gate-results.md).
 
 The website has one Compatibility table. It is always visible on the setup screen and after setup. Its `#compatibility` anchor works without a toggle. Load its results independently of the interactive comparison fields. Use one Secret Input column. The ordinary layout supplies the automatic-fill and suggestion rows. Document following-password observations with the layout limitation in the integration guidance.
+
+The [pairing fixture](../../tests/manual/pairing.html?kind=secret) can vary the key's name and form owner while preserving visual order. During real Chromium autofill even a trusted `keydown` can be a plain Event. Count keyboard events separately and inspect actual writes in capture listeners before the controller restores the field.
 
 ### Controller and adapter regressions
 
