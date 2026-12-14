@@ -57,15 +57,15 @@
     "react-dom": "^19.3.1",
     "releaselog": "catalog:",
     "shiki": "^4.6.0",
-    "typescript": "npm:typescript-native-bridge@6.0.3-bridge.19.tsgo.7.0.2",
+    "typescript": "npm:typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2",
     "unplugin-vue": "^8.0.1",
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:",
     "void": "catalog:",
-    "vue": "^3.5.46",
+    "vue": "^3.5.47",
     "vue-minimum": "npm:vue@3.5.13",
-    "vue-tsc": "^3.3.14",
+    "vue-tsc": "^3.4.1",
     "webdriverio": "catalog:"
   },
   "peerDependencies": {
@@ -83,7 +83,7 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.26.0",
+      "version": "12.27.0",
       "onFail": "download"
     }
   }
