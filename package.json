@@ -56,8 +56,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "releaselog": "catalog:",
-    "shiki": "^4.6.1",
-    "typescript": "npm:typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2",
+    "shiki": "^4.7.0",
+    "typescript": "npm:typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.0",
     "unplugin-vue": "^8.0.1",
     "vite": "catalog:",
     "vite-plus": "catalog:",
@@ -65,7 +65,7 @@
     "void": "catalog:",
     "vue": "^3.5.48",
     "vue-minimum": "npm:vue@3.5.13",
-    "vue-tsc": "^3.4.3",
+    "vue-tsc": "^3.4.4",
     "webdriverio": "catalog:"
   },
   "peerDependencies": {
